@@ -4,7 +4,7 @@ step(w){
 const stages=Math.max(0,(w.time-15)/5)
 let r=7-Math.floor(stages)*.64
 w.warn=w.time>=13.5&&(w.time<15||stages%1>.7)
-if(w.time>=15)r-=.64
+if(w.time>=15)r-=.60
 if(r<w.radius)w.event('fall')
 w.radius=r
 for(let [i,p] of w.players.entries())for(let o of w.players.slice(i+1)){

@@ -145,10 +145,10 @@ this.particles.push({mesh,vel:new T.Vector3(Math.random()*5-2.5,party?0:Math.ran
 render(dt:number,age:number,phase:string){
 this.t+=dt;let t=this.t,w=this.world,g=w.game,ps=w.players,menu=this.mode==='menu',pod=this.mode==='podium',lobby=this.mode==='lobby'
 let ratio=innerWidth/innerHeight,narrow=ratio<1.15
-let width=menu?(narrow?Math.max(13,12*ratio):Math.max(18,9.3*ratio)):pod?Math.max(15,10*ratio):lobby?Math.max(28,17*ratio):Math.max(g.width,ratio*(g.theme==='sky'?17.5:g.theme==='dance'?14.3:13.7))
+let width=menu?(narrow?Math.max(13,12*ratio):Math.max(20,10*ratio)):pod?Math.max(15,10*ratio):lobby?Math.max(27,16*ratio):Math.max(g.width,ratio*(g.theme==='sky'?17.5:g.theme==='dance'?14.3:13.7))
 let tilt=menu?.36:pod?.28:g.angle
-let cx=menu&&!narrow?-width*.188:lobby?width*.119:0,cy=menu?(narrow?1+width/ratio*.179:1.27):pod?2.31:.72
-if(g.theme==='sky'&&w.alive.length){
+let cx=menu&&!narrow?-width*.215:lobby?width*.018:0,cy=menu?(narrow?1+width/ratio*.179:1.27):pod?2.31:.72
+if(g.theme==='sky'&&w.alive.length&&!pod){
 let ys=w.alive.map(p=>p.y),min=Math.min(...ys),max=Math.max(...ys)
 this.focus+=((min+max)/2-this.focus)*Math.min(1,dt*6);cy+=this.focus;width+=Math.max(0,(max-min-2)*.58*ratio)
 }
@@ -174,11 +174,11 @@ d.root.visible=shadow.visible=!!active;tag.hidden=menu||pod&&!active
 if(!active&&!pod){tag.classList.add('ghost');tag.style.left=p.gx*100+'%';tag.style.top=p.gy*100+'%';return}
 tag.classList.remove('ghost')
 let x=menu?[-3.03,-1.12,1.17,3.22][i]:p.x,z=menu?[.02,1.29,.82,-.27][i]:p.z,y=menu?.262:p.y
-d.root.position.set(x,y,z);d.root.scale.setScalar(menu?1.69:pod?1.15:1);d.root.rotation.y=menu?[.61,.41,.12,-.23][i]:d.root.rotation.y+Math.atan2(Math.sin(p.angle-d.root.rotation.y),Math.cos(p.angle-d.root.rotation.y))*Math.min(1,dt*19)
+d.root.position.set(x,y,z);d.root.scale.setScalar(menu?1.63:pod?1.15:1);d.root.rotation.y=menu?[.61,.41,.12,-.23][i]:d.root.rotation.y+Math.atan2(Math.sin(p.angle-d.root.rotation.y),Math.cos(p.angle-d.root.rotation.y))*Math.min(1,dt*19)
 let mode=menu||pod&&p.place<4||phase==='result'&&p.place===1?'win':pod||phase==='result'?'lose':'idle'
 d.pose(t+i*1.8,menu?undefined:p,mode)
 let h=menu||pod?y:g.floor(w,p);shadow.position.set(x,h+.028,z);shadow.scale.setScalar(menu?1.57:1)
-let v=new T.Vector3(x,y+(pod?3.65:2.32),z).project(cam)
+let v=new T.Vector3(x,y+(pod?3.65:2.62),z).project(cam)
 tag.style.left=(v.x+1)*50+'%';tag.style.top=Math.max(4,(1-v.y)*50)+'%'
 })
 if(pod&&age>1.1&&Math.random()<dt*7)this.burst(ps[0],7,true)
