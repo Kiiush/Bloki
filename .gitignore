@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.build/
+.cloudflare/
+.wrangler/
+.dev.vars*
+.env*
+reports/
+*.log
+*.pem
+*.tsbuildinfo
+playwright-report/
+test-results/
