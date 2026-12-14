@@ -1,6 +1,6 @@
 import {DurableObject} from 'cloudflare:workers'
 import {clean,ids,codePattern,type User} from '../src/shared'
-interface Env{ROOMS:DurableObjectNamespace<Room>;LAN?:string;ASSETS:Fetcher}
+interface Env{GATE?:RateLimit;ROOMS:DurableObjectNamespace<Room>;LAN?:string;ASSETS:Fetcher}
 type Data={host:string;users:User[];keys:Record<string,string>;locked:boolean;created:number}
 type Link={id:string;at:number;n:number;last:number;seq:number}
 const now=()=>Date.now(),minute=60000
@@ -9,6 +9,7 @@ async fetch(r:Request,env:Env){
 const u=new URL(r.url)
 if(!u.pathname.startsWith('/ws/'))return env.ASSETS.fetch(r)
 if(r.headers.get('Upgrade')?.toLowerCase()!=='websocket'||r.headers.get('Origin')!==u.origin)return new Response('Forbidden',{status:403})
+if(env.GATE&&!(await env.GATE.limit({key:r.headers.get('CF-Connecting-IP')||'local'})).success)return new Response('Busy',{status:429})
 let code=u.pathname.slice(4)
 const create=code==='new'
 if(create)code=Array.from(crypto.getRandomValues(new Uint8Array(5)),i=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[i%32]).join('')
@@ -48,7 +49,7 @@ let m
 try{m=JSON.parse(raw)}catch{return s.close(4000,'invalid')}
 if(!m||typeof m.t!=='string')return
 a.last=now();s.serializeAttachment(a)
-if(m.t==='ping')return this.send(s,{t:'pong'})
+if(m.t==='ping'&&a.id)return this.send(s,{t:'pong'})
 if(!a.id){
 const d=this.data
 if(!d||m.t!=='auth')return s.close(4000,'missing')

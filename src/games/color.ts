@@ -16,6 +16,6 @@ if(w.drop)change(w);else{w.drop=true;w.next=w.time+1.32;for(let t of w.tiles)t.o
 bot(w,p){
 let opts=w.tiles.filter(t=>t.c===w.safe).sort((a,b)=>dist(p,a)-dist(p,b))
 p.target??=pick(opts.slice(0,3-w.level))
-let i=aim(p,p.target!,1.3)
+let i=aim(p,p.target!,1.3+w.level*.12)
 if(!w.drop&&w.next-w.time>1.1&&dist(p,p.target!)<.46&&Math.random()<.1)i.a=true
 return i}}

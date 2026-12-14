@@ -70,7 +70,7 @@ el.onpointerup=el.onpointercancel=el.onlostpointercapture=()=>el.classList.remov
 const probe=()=>{if(!checking){checking=true;link.send({t:'echo',at:Math.round(performance.now())})}}
 probe()
 let interval=setInterval(()=>{if(changed||((x||z)&&performance.now()-last>150))send()},40)
-let ping=setInterval(()=>{checking=false;probe()},5000)
+let ping=setInterval(()=>{checking=false;probe()},2000)
 window.addEventListener('blur',stop);document.addEventListener('visibilitychange',stop)
 clear=()=>{stop();clearInterval(interval);clearInterval(ping);window.removeEventListener('blur',stop);document.removeEventListener('visibilitychange',stop);clear=()=>{}}
 }

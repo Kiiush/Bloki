@@ -8,7 +8,7 @@ export const dist=(a:Pos,b:Pos)=>Math.hypot(a.x-b.x,a.z-b.z)
 export function aim(p:Pos,t:Pos,slow=1):Input{let x=t.x-p.x,z=t.z-p.z,d=Math.max(Math.hypot(x,z),slow);return {x:x/d,z:z/d,a:false,b:false}}
 export const center={x:0,z:0}
 export class Player{
-x=0;y=0;z=0;vx=0;vy=0;vz=0;angle=0;ground=true;land=0;hit=0;dash=0;cd=0;dead=0;gx=.5;gy=.5;score=0;total=0;place=1;gain=0;input=zero();decision=0;away=0;target?:Pos;spawn=0;stride=0
+x=0;y=0;z=0;vx=0;vy=0;vz=0;angle=0;ground=true;land=0;hit=0;dash=0;cd=0;dead=0;gx=.5;gy=.5;score=0;total=0;place=1;gain=0;input=zero();decision=0;away=0;silent=false;target?:Pos;spawn=0;stride=0
 constructor(public user:User,public slot:number){}
 get id(){return this.user.id}
 reset(x:number,z:number,y=0){Object.assign(this,new Player(this.user,this.slot),{x,y,z,total:this.total,angle:Math.atan2(-x,-z),spawn:.45})}
@@ -34,7 +34,7 @@ tick(dt=rules.step){
 this.time+=dt
 let g=this.game;g.step?.(this,dt)
 for(let p of this.players){
-if(!p.user.online)p.away+=dt;else p.away=0
+if(!p.user.online||p.silent)p.away+=dt;else p.away=0
 let bot=p.user.kind==='bot'||p.away>=rules.grace
 if(bot&&this.time>=p.decision){
 p.decision=this.time+rules.reaction[this.level]*(.7+Math.random()*.6)

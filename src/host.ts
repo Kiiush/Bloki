@@ -21,7 +21,7 @@ const state=():State=>({phase,game:w.game.id,round,rounds:opts.rounds,opts:optio
 function sync(){if(link?.id&&!offline)link.send({t:'state',...state()})}
 function reset(){for(let p of ps)p.input=zero();keys.clear()}
 function change(next:string,track?:number){
-phase=next;age=0;reset();if(track!==undefined)sound.play(track);renderUI();sync()
+phase=next;age=0;reset();if(phase==='play')for(const p of ps)lastSignal.set(p.id,performance.now());if(track!==undefined)sound.play(track);renderUI();sync()
 }
 function scene(id:string,mode:string){
 w?.dispose();w=new World(id==='lobby'?lobby:games[id],ps,opts.level)
@@ -55,15 +55,15 @@ else{if(p.user.online!==u.online){p.input=zero();p.away=p.decision=0}p.user=u}}
 if(!paused)renderUI();sync()}
 let p=ps.find(x=>x.id===m.id)
 if(!p)return
-if(m.t==='echo')link.send(m)
+if(m.t==='echo'){link.send(m);lastSignal.set(p.id,performance.now())}
 if(m.t==='i'&&['lobby','play'].includes(phase)&&!paused&&p.user.online&&p.user.kind==='phone'){
-const [x,z,b]=m.v;p.input={x:x/100,z:z/100,a:p.input.a||!!(b&1),b:p.input.b||!!(b&2)};lastInput.set(p.id,performance.now())}
+const [x,z,b]=m.v;p.input={x:x/100,z:z/100,a:p.input.a||!!(b&1),b:p.input.b||!!(b&2)};lastInput.set(p.id,performance.now());lastSignal.set(p.id,performance.now())}
 if(m.t==='vote')vote(p,m.game)
 if(m.t==='again'&&phase==='podium'&&!rematch.includes(p.id)){rematch.push(p.id);renderUI();sync()}
 },why=>{modal.innerHTML='';offline=paused=false;menu();sendStatus(why);setTimeout(()=>sendStatus(),3800)},()=>null,()=>{offline=true;reset()})
 link.open('new')
 }
-const lastInput=new Map<string,number>()
+const lastInput=new Map<string,number>(),lastSignal=new Map<string,number>()
 function add(kind:string){
 const names=['Pip','Mochi','Bento','Kiwi','Zuzu','Luna','Nico','Lola']
 let name=kind==='key'?t('player'):pick(names.filter(n=>!ps.some(p=>p.user.name===n)))
@@ -145,6 +145,7 @@ if(phase==='lobby'||phase==='play'){
 let p=local()
 if(p){p.input.x=Number(keys.has('KeyD'))-Number(keys.has('KeyA'));p.input.z=Number(keys.has('KeyS'))-Number(keys.has('KeyW'))}
 for(let o of ps)if(o.user.kind==='phone'&&o.user.online&&performance.now()-(lastInput.get(o.id)||0)>460)o.input=zero()
+for(let o of ps)if(o.user.kind==='phone'&&o.user.online){let stamp=lastSignal.get(o.id);if(stamp&&performance.now()-stamp>5400&&phase==='play'){o.away=rules.grace;o.silent=true}else if(o.silent){o.silent=false;o.away=0;o.input=zero()}}
 if(w.tick(dt)&&phase==='play')finish()
 if(dirty){sync();dirty=false}
 }else if(phase==='vote'){

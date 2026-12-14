@@ -128,13 +128,13 @@ for(let j=1;j<=6;j++)k.box(bar,'#fff7ee',j+.31,0,0,.32,.393,.491)
 podium(){
 let k=this.kit,ps=this.world.players,n=ps.length
 k.box(this.root,'#513fbd',0,-.51,0,13,1,5,.44)
-ps.forEach((p,i)=>{let x=([0,-1,1,2][i]-(n%2?.0:.5))*2.73,h=3.6-.78*p.place
+ps.forEach((p,i)=>{let x=([0,-1,1,2][i]-(n%2?.0:.5))*2.73,h=3.51-.66*p.place
 if(n===2)x=(.5-i)*2.85
 p.x=x;p.y=h;p.z=0;p.angle=0;p.hit=p.dead=p.land=p.dash=p.vx=p.vz=p.stride=0;p.ground=true
 k.box(this.root,['#ffbd22','#adcefa','#ff8848','#8472cf'][p.place-1],x,h/2,0,2.61,h,2.63,.17)
-k.box(this.root,'#fff5cc',x,h-.1,0,2.65,.2,2.67)
+k.box(this.root,'#fff5cc',x,h-.088,0,2.65,.2,2.67)
 let c=document.createElement('canvas');c.width=c.height=128;let g=c.getContext('2d')!;g.font='98px "Lilita One"';g.textAlign='center';g.fillStyle='#fff';g.fillText(String(p.place),64,99)
-k.plane(this.root,k.stamp('rank'+p.place,c),x,h-.65,1.32,.99,.99)
+k.plane(this.root,k.stamp('rank'+p.place,c),x,h-Math.min(.65,h*.58),1.34,Math.min(.99,h*.8),Math.min(.99,h*.8))
 })
 }
 burst(p:Player,count=11,party=false){
@@ -145,9 +145,9 @@ this.particles.push({mesh,vel:new T.Vector3(Math.random()*5-2.5,party?0:Math.ran
 render(dt:number,age:number,phase:string){
 this.t+=dt;let t=this.t,w=this.world,g=w.game,ps=w.players,menu=this.mode==='menu',pod=this.mode==='podium',lobby=this.mode==='lobby'
 let ratio=innerWidth/innerHeight,narrow=ratio<1.15
-let width=menu?(narrow?Math.max(13,12*ratio):Math.max(20,10*ratio)):pod?Math.max(15,10*ratio):lobby?Math.max(27,16*ratio):Math.max(g.width,ratio*(g.theme==='sky'?17.5:g.theme==='dance'?14.3:13.7))
+let width=menu?(narrow?Math.max(13,12*ratio):Math.max(20,10*ratio)):pod?Math.max(15,10.95*ratio):lobby?Math.max(27,16*ratio):Math.max(g.width,ratio*(g.theme==='sky'?17.5:g.theme==='dance'?14.3:13.7))
 let tilt=menu?.36:pod?.28:g.angle
-let cx=menu&&!narrow?-width*.215:lobby?width*.018:0,cy=menu?(narrow?1+width/ratio*.179:1.27):pod?2.31:.72
+let cx=menu&&!narrow?-width*.215:lobby?width*.018:0,cy=menu?(narrow?1+width/ratio*.179:1.27):pod?2.66:.72
 if(g.theme==='sky'&&w.alive.length&&!pod){
 let ys=w.alive.map(p=>p.y),min=Math.min(...ys),max=Math.max(...ys)
 this.focus+=((min+max)/2-this.focus)*Math.min(1,dt*6);cy+=this.focus;width+=Math.max(0,(max-min-2)*.58*ratio)
@@ -178,7 +178,7 @@ d.root.position.set(x,y,z);d.root.scale.setScalar(menu?1.63:pod?1.15:1);d.root.r
 let mode=menu||pod&&p.place<4||phase==='result'&&p.place===1?'win':pod||phase==='result'?'lose':'idle'
 d.pose(t+i*1.8,menu?undefined:p,mode)
 let h=menu||pod?y:g.floor(w,p);shadow.position.set(x,h+.028,z);shadow.scale.setScalar(menu?1.57:1)
-let v=new T.Vector3(x,y+(pod?3.65:2.62),z).project(cam)
+let v=new T.Vector3(x,y+(pod?3.67:2.62),z).project(cam)
 tag.style.left=(v.x+1)*50+'%';tag.style.top=Math.max(4,(1-v.y)*50)+'%'
 })
 if(pod&&age>1.1&&Math.random()<dt*7)this.burst(ps[0],7,true)

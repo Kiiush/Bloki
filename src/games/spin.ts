@@ -8,7 +8,7 @@ if(d<1.22){let a=Math.atan2(p.z,p.x);p.x=1.22*Math.cos(a);p.z=1.22*Math.sin(a)}
 for(let [a,k] of [[w.low,1],[w.high,-1]]){
 let x=Math.cos(a),z=Math.sin(a)
 if(k<0&&(w.time<30||p.y<.92)||k>0&&p.y>.69)continue
-if(p.x*x+p.z*z>0&&Math.abs(p.x*z-p.z*x)<.54)w.hit(p,-k*z,x*k,12+w.time*.08)
+if(p.x*x+p.z*z>0&&Math.abs(p.x*z-p.z*x)<.54)w.hit(p,-k*z,x*k,10.8+w.time*.073)
 }},
 bot(w,p){let a=Math.atan2(p.z,p.x),lead=((a-w.low)%(2*Math.PI)+2*Math.PI)%(2*Math.PI),r=3.7+.5*Math.sin(w.time+p.slot)
 let i=aim(p,{x:r*Math.cos(a+.12),z:r*Math.sin(a+.12)})
