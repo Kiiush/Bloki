@@ -1,7 +1,7 @@
 {
   "name": "bloki",
   "version": "1.0.0",
-  "description": "",
+  "description": "Bloki - jogo de festa 3D com controles pelo celular",
   "scripts": {
     "test": "tsx --test tests/*.test.ts",
     "build": "npm run check && vite build && node scripts/bundle.mjs",
@@ -9,7 +9,8 @@
     "dev": "npm run build && npm start",
     "e2e": "node tests/browser.mjs",
     "deploy": "node scripts/deploy.mjs",
-    "check": "tsc --noEmit && tsc --ignoreConfig --noEmit --strict --skipLibCheck --target es2022 --moduleResolution bundler --module esnext --types @cloudflare/workers-types --lib es2023 server/room.ts"
+    "check": "tsc --noEmit && tsc --ignoreConfig --noEmit --strict --skipLibCheck --target es2022 --moduleResolution bundler --module esnext --types @cloudflare/workers-types --lib es2023 server/room.ts",
+    "test:room": "node tests/room.mjs"
   },
   "keywords": [],
   "author": "",
