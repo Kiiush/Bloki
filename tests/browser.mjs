@@ -154,9 +154,12 @@ try {
   await h.click("#start");
   await h.waitForSelector(".card");
   await snap(h, "vote");
-  await p.locator(".card").first().click();
-  await q.locator(".card").first().click();
-  await h.locator(".card").first().click();
+  const first = (await h.locator("#votegold").count())
+    ? "#votegold"
+    : (await h.locator("#voteking").count())
+      ? "#voteking"
+      : ".card";
+  for (let page of [p, q, h]) await page.locator(first).first().click();
   await h.waitForSelector(".intro");
   if (!process.env.LONG) await snap(h, "intro");
   await h.waitForSelector(".scores");
@@ -180,11 +183,11 @@ try {
     await h.waitForFunction(() => window.inspectBloki().users[0].online);
     console.log("5s substitution and reconnect ok");
     if ((await get()).phase === "play") {
+      await p.waitForSelector("#stick");
       await h.click("summary");
       await h.click("#out");
       await h.waitForSelector(".ghost");
-      await p.waitForSelector("#a", { state: "hidden" });
-      await p.waitForSelector("#stick");
+      await p.waitForSelector("#pad:not(:has(#a)) #stick");
       assert(!(await p.isVisible("#a")));
       await snap(h, "ghost");
       await h.click("summary");

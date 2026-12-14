@@ -34,12 +34,13 @@ export function phone(initial: string) {
       look: {
         ...blank(),
         skin: 1,
-        hair: 1,
-        shirt: 4,
+        hair: 1 + Math.floor(Math.random() * 7),
+        shirt: Math.floor(Math.random() * 12),
+        cloth: Math.floor(Math.random() * 8),
         dye: 10,
         legs: 9,
-        hat: 1,
-        tint: 1,
+        hat: [1, 2, 4, 6, 8, 10][Math.floor(Math.random() * 6)],
+        tint: Math.floor(Math.random() * 8),
       },
     };
   let pref = {

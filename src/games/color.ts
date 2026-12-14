@@ -47,6 +47,31 @@ export const color: Game = {
   angle: 0.93,
   width: 19,
   track: 7,
+  decorate(stage, w) {
+    const k = stage.kit;
+    const bars = Array.from({ length: 28 }, (_, i) =>
+      k.box(
+        stage.root,
+        paints[i % paints.length],
+        i % 2 ? 8.3 : -8.3,
+        -1,
+        Math.floor(i / 2) - 6.5,
+        0.66,
+        1,
+        0.68,
+        0.12,
+      ),
+    );
+    return (t) =>
+      bars.forEach((o, i) => {
+        o.scale.y =
+          0.74 +
+          1.44 * (1 + Math.sin(i * 0.68 + t * 7.23)) * (w.drop ? 1 : 0.58);
+        o.position.y = -1.65 + o.scale.y / 2;
+        if (w.drop) o.material = k.mat(paints[w.safe]);
+        else o.material = k.mat(paints[i % paints.length]);
+      });
+  },
   setup(w) {
     w.tiles = grid(8);
     change(w);

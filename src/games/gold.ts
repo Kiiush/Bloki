@@ -32,6 +32,34 @@ export const gold: Game = {
   width: 19,
   action: "dash",
   track: 5,
+  decorate(stage, w) {
+    const k = stage.kit;
+    const rain = Array.from({ length: 22 }, (_, i) =>
+      k.disc(
+        stage.root,
+        i % 2 ? "#ffe63f" : "#fff1ad",
+        0,
+        0,
+        0,
+        0.142,
+        0.062,
+        9,
+      ),
+    );
+    return (t) =>
+      rain.forEach((o, i) => {
+        o.visible = w.rain;
+        if (!w.rain) return;
+        let q = (t * 0.93 + i * 0.417) % 1;
+        o.position.set(
+          w.zone + 1.97 * Math.cos(i * 2.4),
+          5 - 4.68 * q,
+          2.24 * Math.sin(i * 4),
+        );
+        o.rotation.x = t * 6 + i;
+        o.scale.setScalar(Math.sin(q * Math.PI));
+      });
+  },
   floor: island,
   finish: () => false,
   metric: (p) => p.score,

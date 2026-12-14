@@ -37,6 +37,7 @@ export class Stage {
   level = 1;
   world!: World;
   focus = 0;
+  decorate?: (seconds: number) => void;
   particles: { mesh: T.Mesh; vel: T.Vector3; life: number }[] = [];
   constructor() {
     this.labels.className = "labels";
@@ -97,6 +98,7 @@ export class Stage {
     else if (w.tiles.length) this.board();
     else if (["volcano", "gear"].includes(theme)) this.arena();
     else this.park(theme === "mine");
+    this.decorate = mode === "arena" ? w.game.decorate?.(this, w) : undefined;
     for (let p of w.players) this.add(p);
   }
   redress(p: Player) {
@@ -638,16 +640,16 @@ export class Stage {
       tag.hidden = menu || (pod && !active);
       if (!active && !pod) {
         tag.classList.add("ghost");
-        tag.style.left = p.gx * 100 + "%";
+        tag.style.left = "clamp(8vw, " + p.gx * 100 + "%, 92vw)";
         tag.style.top = p.gy * 100 + "%";
         return;
       }
       tag.classList.remove("ghost");
-      let x = menu ? [-3.03, -1.12, 1.17, 3.22][i] : p.x,
-        z = menu ? [0.02, 1.29, 0.82, -0.27][i] : p.z,
+      let x = menu ? [-3.48, -1.04, 1.23, 3.48][i] : p.x,
+        z = menu ? [0.48, 1.13, 0.91, -0.09][i] : p.z,
         y = menu ? 0.262 : p.y;
       d.root.position.set(x, y, z);
-      d.root.scale.setScalar(menu ? 1.63 : pod ? 1.15 : 1);
+      d.root.scale.setScalar(menu ? 1.54 : pod ? 1.15 : 1);
       d.root.rotation.y = menu
         ? [0.61, 0.41, 0.12, -0.23][i]
         : d.root.rotation.y +
@@ -682,6 +684,7 @@ export class Stage {
       if (o.life <= 0) o.mesh.removeFromParent();
       return o.life > 0;
     });
+    this.decorate?.(t);
     this.renderer.render(this.scene, cam);
   }
 }

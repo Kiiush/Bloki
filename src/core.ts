@@ -119,6 +119,10 @@ export function below(p: Pos, t: Tile) {
   );
 }
 export type Game = {
+  decorate?: (
+    stage: import("./stage").Stage,
+    w: World,
+  ) => (seconds: number) => void;
   id: string;
   time: number;
   action?: "charge" | "dash";

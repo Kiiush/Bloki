@@ -6,6 +6,40 @@ export const spin: Game = {
   angle: 0.8,
   width: 19,
   track: 6,
+  decorate(stage, w) {
+    const k = stage.kit;
+    const gears = [-1, 1].map((sign) => {
+      let gear = k.disc(
+        stage.root,
+        "#514db5",
+        sign * 9.35,
+        -1.15,
+        -1.6,
+        1.71,
+        0.46,
+        32,
+      );
+      for (let j = 0; j < 10; j++) {
+        const a = (j * Math.PI) / 5;
+        k.box(
+          gear,
+          "#5550c4",
+          1.75 * Math.sin(a),
+          0,
+          1.75 * Math.cos(a),
+          0.52,
+          0.45,
+          0.68,
+        ).rotation.y = a;
+      }
+      k.disc(gear, "#88b7ff", 0, 0.29, 0, 1.35, 0.17);
+      k.disc(gear, "#ffad2d", 0, 0.52, 0, 0.65, 0.4, 6);
+      k.box(gear, "#56376c", 0, 0.73, 0, 0.75, 0.04, 0.13);
+      return gear;
+    });
+    return () =>
+      gears.forEach((o, i) => (o.rotation.y = w.low * (i ? 0.56 : -0.56)));
+  },
   floor: disc,
   setup(w) {
     w.high = Math.PI;

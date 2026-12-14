@@ -6,6 +6,31 @@ export const king: Game = {
   angle: 0.81,
   width: 19,
   track: 3,
+  decorate(stage, w) {
+    const k = stage.kit;
+    const sparks = Array.from({ length: 38 }, (_, i) =>
+      k.box(
+        stage.root,
+        i % 3 ? "#ffbf2e" : "#fff8a6",
+        0,
+        0,
+        0,
+        0.118,
+        0.22,
+        0.11,
+        0.025,
+      ),
+    );
+    return (t) =>
+      sparks.forEach((o, i) => {
+        const a = i * 2.4 + t * 0.14,
+          r = w.radius + 1.2 + (i % 7) * 0.63,
+          q = (t * 0.53 + i * 0.381) % 1;
+        o.position.set(Math.sin(a) * r, q * 4.5 - 3, Math.cos(a) * r);
+        o.scale.setScalar(Math.sin(q * Math.PI) * (w.warn ? 1.9 : 1));
+        o.rotation.z = a + t * 4;
+      });
+  },
   action: "charge",
   setup() {},
   floor: disc,

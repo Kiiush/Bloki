@@ -332,7 +332,7 @@ export function host(dev: boolean) {
       (why) => {
         direct.clear();
         modal.innerHTML = "";
-        offline = paused = false;
+        offline = paused = sound.paused = false;
         menu();
         sendStatus(why);
         setTimeout(() => sendStatus(), 3800);
