@@ -94,20 +94,57 @@ export const blocks: Block[] = [
   { x: 4, z: -2.8, w: 1.5, d: 1.5, h: 1 },
   { x: -4, z: 3.7, w: 1.35, d: 1.35, h: 0.82 },
 ];
-export function ground({ x, z }: Pos) {
+export const bodyRadius = 0.36;
+const surfaces = blocks.map((b) => ({
+  ...b,
+  joinsRamp: blocks.some(
+    (r) =>
+      r.ramp && r.x === b.x && Math.abs(r.z - r.d / 2 - b.z - b.d / 2) < 0.001,
+  ),
+}));
+export function ground({ x, z }: Pos, radius = 0) {
   let y = 0;
-  for (const b of blocks)
-    if (Math.abs(x - b.x) <= b.w / 2 && Math.abs(z - b.z) <= b.d / 2)
-      y = Math.max(y, b.h * (b.ramp ? 0.5 - (z - b.z) / b.d : 1));
+  for (const b of surfaces) {
+    // Keep the seam flush so the lip of the platform never blocks the ramp.
+    const dx = Math.max(0, Math.abs(x - b.x) - b.w / 2);
+    const dz = Math.max(0, Math.abs(z - b.z) - b.d / 2);
+    if (
+      dx * dx + dz * dz > radius * radius ||
+      (b.joinsRamp && z > b.z + b.d / 2)
+    )
+      continue;
+    y = Math.max(y, b.ramp ? b.h * clamp(0.5 - (z - b.z) / b.d, 0, 1) : b.h);
+  }
   return y;
 }
+function moveOnIsland(p: Player, dt: number) {
+  const steps = Math.max(
+    1,
+    Math.ceil((Math.max(Math.abs(p.vx), Math.abs(p.vz)) * dt) / 0.08),
+  );
+  const dx = (p.vx * dt) / steps,
+    dz = (p.vz * dt) / steps;
+  for (let i = 0; i < steps; i++) {
+    const x = p.x,
+      z = p.z;
+    const ceiling = p.y + (p.ground ? 0.16 : 0.005);
+    p.x = clamp(x + dx, -6.75, 6.75);
+    if (ground(p, bodyRadius) > ceiling) p.x = x;
+    p.z = clamp(z + dz, -5.56, 5.56);
+    if (ground(p, bodyRadius) > ceiling) p.z = z;
+    if (p.x === x && p.z === z) {
+      p.dash = p.vx = p.vz = 0;
+      break;
+    }
+  }
+}
 export const tileSize = 1.62;
-export function grid(n: number, level = 0) {
+export function grid(n: number) {
   return Array.from({ length: n * n }, (_, i): Tile => ({
     x: ((i % n) - (n - 1) / 2) * tileSize,
     z: (Math.floor(i / n) - (n - 1) / 2) * tileSize,
-    y: -level * 3.4,
-    c: level,
+    y: 0,
+    c: 0,
     off: false,
     until: 0,
   }));
@@ -167,7 +204,8 @@ export class World {
       p.reset(3.7 * Math.sin(a), 3.7 * Math.cos(a));
     });
     game.setup(this);
-    if (game.floor === island) for (let p of players) p.y = ground(p);
+    if (game.floor === island)
+      for (let p of players) p.y = ground(p, bodyRadius);
   }
   get alive() {
     return this.players.filter((p) => !p.dead);
@@ -243,15 +281,10 @@ export class World {
       const ox = p.x,
         oz = p.z,
         oy = p.y;
-      p.x += p.vx * dt;
-      p.z += p.vz * dt;
-      if (g.floor === island) {
-        p.x = clamp(p.x, -6.75, 6.75);
-        p.z = clamp(p.z, -5.56, 5.56);
-        if (ground(p) > p.y + 0.16) {
-          if (ground({ x: p.x, z: oz }) > p.y + 0.16) p.x = ox;
-          if (ground(p) > p.y + 0.16) p.z = oz;
-        }
+      if (g.floor === island) moveOnIsland(p, dt);
+      else {
+        p.x += p.vx * dt;
+        p.z += p.vz * dt;
       }
       let h = g.floor(this, p);
       p.vy -= rules.gravity * dt;
@@ -284,7 +317,7 @@ export class World {
     this.event = () => {};
   }
 }
-export const island = (_: World, p: Player) => ground(p);
+export const island = (_: World, p: Player) => ground(p, bodyRadius);
 export const disc = (w: World, p: Player) =>
   dist(p, center) <= w.radius ? 0 : -100;
 export const fall = (w: World, p: Player) => {

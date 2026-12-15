@@ -9,10 +9,14 @@ function spawn(w: World, rain = false) {
       z = (Math.random() - 0.5) * (rain ? 5 : 10.4),
       r = Math.random();
     if (w.coins.some((c) => dist(c, { x, z }) < 0.65)) continue;
+    // Keep the rotating rim clear of nearby ledges.
+    const height = ground({ x, z });
+    if (ground({ x, z }, r < 0.95 && !rain ? 0.36 : 0.44) > height + 0.15)
+      continue;
     w.coins.push({
       x,
       z,
-      y: ground({ x, z }) + 0.66,
+      y: height + 0.66,
       value: rain
         ? 5
         : r < goldRules.bronze

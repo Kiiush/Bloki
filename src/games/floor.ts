@@ -8,18 +8,18 @@ export const floor: Game = {
   track: 4,
   speed: 4.3,
   setup(w) {
-    w.size = w.players.length + 5;
-    w.tiles = [0, 1, 2, 3].flatMap((l) => grid(w.size, l));
+    w.size = w.players.length + 6;
+    w.tiles = grid(w.size);
   },
   floor(w, p) {
-    return w.tiles.find((t) => t.y <= p.y + 0.12 && below(p, t))?.y ?? -100;
+    return w.tiles.find((t) => below(p, t))?.y ?? -100;
   },
   step(w) {
     for (let t of w.tiles)
       if (!t.off && t.until && w.time >= t.until) t.off = true;
   },
   after(w, p) {
-    if (p.y < -11) w.kill(p);
+    if (p.y < -0.65) w.kill(p);
     if (p.ground) {
       let t = w.tiles.find((t) => t.y === p.y && below(p, t));
       if (t && !t.until) {
@@ -29,9 +29,8 @@ export const floor: Game = {
     }
   },
   bot(w, p) {
-    let y = Math.min(0, Math.floor((p.y + 0.12) / 3.4) * 3.4);
     let options = w.tiles
-      .filter((t) => t.y === y && !t.until && dist(t, p) > 0.35)
+      .filter((t) => !t.until && !t.off && dist(t, p) > 0.35)
       .sort((a, b) => dist(a, p) - dist(b, p));
     if (
       !p.target ||

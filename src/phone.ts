@@ -173,13 +173,24 @@ export function phone(initial: string) {
   }
   function display() {
     let ghost = state.dead.includes(link.id) && state.phase === "play",
-      page = state.paused ? "pause" : ghost ? "ghost" : state.phase;
+      page = state.paused
+        ? "pause"
+        : ghost
+          ? "ghost"
+          : ["intro", "count"].includes(state.phase)
+            ? "play"
+            : state.phase;
     let next =
       page +
       state.game +
       (state.votes[link.id] || "") +
       state.rematch.includes(link.id);
-    if (view === next) return;
+    const preparing = state.phase === "intro" || state.phase === "count";
+    if (view === next) {
+      const cue = document.getElementById("cue");
+      if (cue) cue.hidden = !preparing;
+      return;
+    }
     clear();
     preview();
     view = next;
@@ -211,13 +222,12 @@ export function phone(initial: string) {
       "--button",
       pref.size / 100 + "",
     );
-    app.innerHTML = `<div id="pad" class="${pref.left ? "left" : ""}"><div class="padtop"><span class="pill">● ${profile.name} &nbsp; <small id="lat">${rtt ? rtt + " ms" : code}</small></span>${lobby ? btn("look", "look", "small") + btn("controls", "controls", "small") : ghost ? `<b>${t("ghost")}</b>` : ""}<button id="wide" class="square">⛶</button></div><div class="grip"><div id="stick"><i></i></div></div>
+    app.innerHTML = `<div id="pad" class="${pref.left ? "left" : ""}"><div class="padtop"><span class="pill">● ${profile.name} &nbsp; <small id="lat">${rtt ? rtt + " ms" : code}</small></span>${lobby ? btn("look", "look", "small") + btn("controls", "controls", "small") : ghost ? `<b>${t("ghost")}</b>` : `<b id="cue" ${state.phase === "play" ? "hidden" : ""}>${t("ready")}</b>`}<button id="wide" class="square">⛶</button></div><div class="grip"><div id="stick"><i></i></div></div>
 ${ghost ? "" : `<div class="grip buttons">${state.action ? `<button id="b">B<small>${t(state.action)}</small></button>` : ""}<button id="a">A<small>${t("jump")}</small></button></div>`}
-<div class="rotate">⟳<br>${t("rotate")}</div></div>`;
+</div>`;
     click("wide", async () => {
       try {
         await document.documentElement.requestFullscreen();
-        await (screen.orientation as any).lock("landscape");
       } catch {}
     });
     click("look", () => edit(true));
@@ -287,7 +297,7 @@ ${ghost ? "" : `<div class="grip buttons">${state.action ? `<button id="b">B<sma
         el.setPointerCapture(e.pointerId);
         el.classList.add("held");
         buzz();
-        send(id === "a" ? 1 : 2);
+        if (lobby || state.phase === "play") send(id === "a" ? 1 : 2);
       };
       el.onpointerup =
         el.onpointercancel =

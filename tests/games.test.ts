@@ -122,3 +122,53 @@ for (let n = 2; n <= 4; n++)
       assert(ps.every((p) => p.total >= 15 && p.total <= 150));
       console.log(times);
     });
+test("One floor only and no recovery below a broken tile", () => {
+  const w = new World(games.floor, players(2)),
+    p = w.players[0];
+  p.user.kind = "phone";
+  assert.equal(w.tiles.length, w.size * w.size);
+  assert(w.tiles.every((t) => t.y === 0));
+  for (let i = 0; i < 64; i++) w.tick();
+  assert(p.dead);
+});
+test("Dashes stop outside walls and slide along them", () => {
+  const w = new World(games.gold, players(2)),
+    p = w.players[0];
+  p.user.kind = "phone";
+  for (const x of [0, 0.45, -0.45]) {
+    p.reset(-x * 2, 0);
+    p.input = { x, z: 1, a: false, b: true };
+    for (let i = 0; i < 12; i++) {
+      w.tick();
+      assert.equal(p.y, 0);
+      assert(p.z <= 2.8 - 0.725 - 0.35);
+    }
+    assert(p.z > 1.6);
+    if (x) assert(Math.abs(p.x) > 0.25);
+  }
+});
+test("Both ramps join their platforms and jumps land on top", () => {
+  const w = new World(games.gold, players(2)),
+    p = w.players[0];
+  p.user.kind = "phone";
+  for (const x of [-4, 4]) {
+    p.reset(x, x === 4 ? 5.5 : 1.5);
+    p.input.z = -1;
+    for (let i = 0; i < 38; i++) {
+      w.tick();
+      assert(p.ground);
+    }
+    assert.equal(p.y, 1.2);
+    p.input.z = 1;
+    for (let i = 0; i < 48; i++) {
+      w.tick();
+      assert(p.ground);
+    }
+    assert.equal(p.y, 0);
+  }
+  p.reset(0, 1);
+  p.input = { x: 0, z: 1, a: true, b: false };
+  for (let i = 0; i < 42; i++) w.tick();
+  assert.equal(p.y, 1.14);
+  assert(p.ground);
+});

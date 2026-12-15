@@ -26,8 +26,13 @@ export class Stage {
   kit = new Kit();
   actors = new Map<string, { d: Doll; shadow: T.Mesh; tag: HTMLDivElement }>();
   tiles?: T.InstancedMesh;
-  marks: T.Mesh[] = [];
-  coinModels: T.Group[] = [];
+  marks: T.InstancedMesh[] = [];
+  boardVersion = -1;
+  coins: T.InstancedMesh[] = [];
+  coinShape = new T.Group();
+  coinTransform = new T.Object3D();
+  matrix = new T.Matrix4();
+  tint = new T.Color();
   ring?: T.Group;
   bars: T.Group[] = [];
   disco: T.Group[] = [];
@@ -36,7 +41,6 @@ export class Stage {
   mode = "menu";
   level = 1;
   world!: World;
-  focus = 0;
   decorate?: (seconds: number) => void;
   particles: { mesh: T.Mesh; vel: T.Vector3; life: number }[] = [];
   constructor() {
@@ -73,9 +77,10 @@ export class Stage {
   mount(w: World, mode: string) {
     this.mode = mode;
     this.world = w;
-    this.focus = 0;
     this.root.removeFromParent();
-    this.tiles?.dispose();
+    this.root.traverse((o) => {
+      if (o instanceof T.InstancedMesh) o.dispose();
+    });
     this.tiles = undefined;
     this.kit.dispose();
     this.kit = new Kit();
@@ -83,7 +88,9 @@ export class Stage {
     this.particles = [];
     this.bars = [];
     this.disco = [];
-    this.coinModels = [];
+    this.coins = [];
+    this.coinShape = new T.Group();
+    this.boardVersion = -1;
     this.marks = [];
     this.ring = undefined;
     this.actors.clear();
@@ -93,18 +100,54 @@ export class Stage {
     document.body.style.setProperty("--top", a);
     document.body.style.setProperty("--base", b);
     this.clouds(theme);
+    this.batchScenery(false);
     if (mode === "menu") this.mini();
     else if (mode === "podium") this.podium();
     else if (w.tiles.length) this.board();
     else if (["volcano", "gear"].includes(theme)) this.arena();
-    else this.park(theme === "mine");
+    else {
+      this.park(theme === "mine");
+      this.batchScenery(true);
+    }
     this.decorate = mode === "arena" ? w.game.decorate?.(this, w) : undefined;
     for (let p of w.players) this.add(p);
+  }
+  // Batch rigid scenery before adding animated objects and players.
+  batchScenery(shadows: boolean) {
+    const groups = new Map<T.BufferGeometry, T.Mesh[]>();
+    this.root.updateMatrixWorld(true);
+    this.root.traverse((o) => {
+      if (
+        !(o instanceof T.Mesh) ||
+        o instanceof T.InstancedMesh ||
+        !(o.material instanceof T.MeshStandardMaterial)
+      )
+        return;
+      if (!shadows) o.castShadow = o.receiveShadow = false;
+      if (!groups.has(o.geometry)) groups.set(o.geometry, []);
+      groups.get(o.geometry)!.push(o);
+    });
+    for (const [geo, meshes] of groups) {
+      if (meshes.length < 2) continue;
+      const batch = new T.InstancedMesh(
+        geo,
+        this.kit.mat("#fff"),
+        meshes.length,
+      );
+      batch.castShadow = batch.receiveShadow = shadows;
+      meshes.forEach((o, i) => {
+        batch.setMatrixAt(i, o.matrixWorld);
+        batch.setColorAt(i, (o.material as T.MeshStandardMaterial).color);
+        o.removeFromParent();
+      });
+      this.root.add(batch);
+    }
   }
   redress(p: Player) {
     let a = this.actors.get(p.id)!;
     a.d.root.removeFromParent();
     a.d = new Doll(this.kit, this.root, p.user.look);
+    a.d.batch(this.kit, p.slot);
     a.tag.firstChild!.textContent = p.user.name;
     let image = a.tag.querySelector("img")!;
     image.src = face(p.user.look.face).toDataURL();
@@ -113,6 +156,7 @@ export class Stage {
   add(p: Player) {
     let k = this.kit,
       d = new Doll(k, this.root, p.user.look);
+    d.batch(k, p.slot);
     let m = new T.MeshBasicMaterial({
       color: 0x222355,
       transparent: true,
@@ -320,25 +364,32 @@ export class Stage {
         k.box(r, "#fff8ea", t * (1 + i), 0.33, -5.83, 0.22, 0.81, 0.26);
       k.box(r, "#ffeac9", t * 2.64, 0.51, -5.83, 4.3, 0.195, 0.21);
     }
-    if (mine)
-      for (let i = 0; i < 32; i++) {
-        let t = group(r);
-        k.disc(t, "#ffdf45", 0, 0, 0, 0.349, 0.119, 16).rotation.x =
-          Math.PI / 2;
-        k.disc(t, "#fff1b0", 0, 0, 0.066, 0.241, 0.024, 16).rotation.x =
-          Math.PI / 2;
-        k.box(t, "#ffac16", 0, 0, 0.09, 0.16, 0.26, 0.052, 0.02).rotation.z =
-          0.46;
-        this.coinModels.push(t);
-      }
+    if (mine) {
+      const t = this.coinShape;
+      k.disc(t, "#ffdf45", 0, 0, 0, 0.349, 0.119, 16).rotation.x = Math.PI / 2;
+      k.disc(t, "#fff1b0", 0, 0, 0.066, 0.241, 0.024, 16).rotation.x =
+        Math.PI / 2;
+      k.box(t, "#ffac16", 0, 0, 0.09, 0.16, 0.26, 0.052, 0.02).rotation.z =
+        0.46;
+      t.updateMatrixWorld();
+      t.children.forEach((piece, i) => {
+        const mesh = piece as T.Mesh;
+        const batch = new T.InstancedMesh(
+          mesh.geometry,
+          i === 0 ? k.mat("#fff") : mesh.material,
+          32,
+        );
+        batch.frustumCulled = false;
+        batch.castShadow = i === 0;
+        this.coins.push(batch);
+        r.add(batch);
+      });
+    }
   }
   board() {
     let k = this.kit,
       w = this.world,
-      colors =
-        w.game.theme === "dance"
-          ? paints
-          : ["#36e6ca", "#ffbe3c", "#f678b1", "#8d7aff"];
+      colors = w.game.theme === "dance" ? paints : ["#36e6ca", "#23c5dc"];
     let geo = k.geo(
       "tile",
       () =>
@@ -359,14 +410,28 @@ export class Stage {
     this.tiles.receiveShadow = true;
     this.root.add(this.tiles);
     w.tiles.forEach((t, i) => {
-      this.tiles!.setColorAt(i, new T.Color(colors[t.c]));
-      if (w.game.theme === "dance") {
-        this.marks.push(
-          k.plane(this.root, this.mark(0), t.x, 0.013, t.z, 0.89, 0.89),
-        );
-        this.marks[i].rotation.x = -Math.PI / 2;
-      }
+      this.tiles!.setColorAt(
+        i,
+        new T.Color(
+          colors[
+            w.game.theme === "dance"
+              ? t.c
+              : ((i % w.size) + Math.floor(i / w.size)) % 2
+          ],
+        ),
+      );
     });
+    if (w.game.theme === "dance") {
+      const plane = k.geo("symbols", () =>
+        new T.PlaneGeometry(0.89, 0.89).rotateX(-Math.PI / 2),
+      );
+      this.marks = symbols.map((_, i) => {
+        const batch = new T.InstancedMesh(plane, this.mark(i), w.tiles.length);
+        batch.frustumCulled = false;
+        this.root.add(batch);
+        return batch;
+      });
+    }
   }
   mark(i: number) {
     let k = this.kit,
@@ -545,14 +610,6 @@ export class Stage {
         : pod
           ? 2.66
           : 0.72;
-    if (g.theme === "sky" && w.alive.length && !pod) {
-      let ys = w.alive.map((p) => p.y),
-        min = Math.min(...ys),
-        max = Math.max(...ys);
-      this.focus += ((min + max) / 2 - this.focus) * Math.min(1, dt * 6);
-      cy += this.focus;
-      width += Math.max(0, (max - min - 2) * 0.58 * ratio);
-    }
     if (phase === "intro" || pod) width *= 1 + 0.17 * Math.max(0, 1 - age / 2);
     let cam = this.camera;
     cam.left = -width / 2;
@@ -584,55 +641,79 @@ export class Stage {
       this.bars[1].rotation.y = -w.high;
       this.bars[1].visible = w.time >= 30;
     }
-    if (this.tiles) {
-      let mat = new T.Matrix4(),
-        c = new T.Color(),
-        live = w.alive,
+    const version = 2 * w.cycle + Number(w.drop);
+    if (
+      this.tiles &&
+      (this.marks.length
+        ? this.boardVersion !== version
+        : this.boardVersion !== w.time)
+    ) {
+      this.boardVersion = this.marks.length ? version : w.time;
+      for (const batch of this.marks) batch.count = 0;
+      let mat = this.matrix,
+        c = this.tint,
         tiles = this.tiles;
       w.tiles.forEach((tile, i) => {
         let { x, y, z, off, until } = tile;
-        if (
-          !this.marks.length &&
-          live.some(
-            (p) =>
-              p.y < y - 0.4 &&
-              Math.abs(p.x - x) < 1.42 &&
-              Math.abs(p.z - z + (y - p.y) / Math.tan(tilt)) < 1.86,
-          )
-        )
-          off = true;
         if (this.marks.length) {
-          let o = this.marks[i];
-          o.visible = !off;
-          o.material = this.mark(tile.c);
+          if (!off) {
+            const batch = this.marks[tile.c];
+            batch.setMatrixAt(batch.count++, mat.makeTranslation(x, 0.013, z));
+          }
           tiles.setColorAt(i, c.set(paints[tile.c]));
-        } else if (until)
+        } else if (until && !off) {
+          const remaining = until - w.time;
           tiles.setColorAt(
             i,
-            c.set(Math.sin(t * 22) > 0 ? "#ff5165" : "#fff7e8"),
+            c.set(
+              remaining > 0.35
+                ? "#ffb02e"
+                : remaining > 0.16
+                  ? "#ff5165"
+                  : "#ae2351",
+            ),
           );
+        }
         mat.makeTranslation(
-          x + (until ? 0.056 * Math.sin(t * 56) : 0),
+          x + (until && !off ? 0.056 * Math.sin(t * 56) : 0),
           off ? -120 : y - 0.205,
           z,
         );
         tiles.setMatrixAt(i, mat);
       });
+      for (const batch of this.marks) batch.instanceMatrix.needsUpdate = true;
       tiles.instanceMatrix.needsUpdate = true;
       if (tiles.instanceColor) tiles.instanceColor.needsUpdate = true;
     }
-    this.coinModels.forEach((o, i) => {
-      let c = w.coins[i];
-      o.visible = !!c;
-      if (!c) return;
-      o.position.set(c.x, c.y + 0.12 * Math.sin(i + t * 4), c.z);
-      o.rotation.y = t * 2 + i;
-      o.rotation.x = -0.46;
-      (o.children[0] as T.Mesh).material = this.kit.mat(
-        c.value === 1 ? "#cf6829" : c.value === 3 ? "#a5bedc" : "#ffc400",
-      );
-      o.scale.setScalar(c.value === 5 ? 1.24 : 1);
-    });
+    if (this.coins.length) {
+      const o = this.coinTransform;
+      w.coins.forEach((c, i) => {
+        o.position.set(c.x, c.y + 0.12 * Math.sin(i + t * 4), c.z);
+        o.rotation.set(-0.46, t * 2 + i, 0);
+        o.scale.setScalar(c.value === 5 ? 1.24 : 1);
+        o.updateMatrix();
+        this.coins.forEach((batch, j) =>
+          batch.setMatrixAt(
+            i,
+            this.matrix.multiplyMatrices(
+              o.matrix,
+              this.coinShape.children[j].matrix,
+            ),
+          ),
+        );
+        this.coins[0].setColorAt(
+          i,
+          this.tint.set(
+            c.value === 1 ? "#cf6829" : c.value === 3 ? "#a5bedc" : "#ffc400",
+          ),
+        );
+      });
+      for (const batch of this.coins) {
+        batch.count = w.coins.length;
+        batch.instanceMatrix.needsUpdate = true;
+        if (batch.instanceColor) batch.instanceColor.needsUpdate = true;
+      }
+    }
     ps.forEach((p, i) => {
       let { d, tag, shadow } = this.actors.get(p.id)!,
         active = pod ? age > (ps.length - i) * 0.27 : !p.dead;
@@ -669,7 +750,10 @@ export class Stage {
       d.pose(t + i * 1.8, menu ? undefined : p, mode);
       let h = menu || pod ? y : g.floor(w, p);
       shadow.position.set(x, h + 0.028, z);
-      shadow.scale.setScalar(menu ? 1.57 : 1);
+      shadow.visible = h > -50;
+      shadow.scale.setScalar(
+        menu ? 1.57 : Math.max(0.54, 1 - Math.max(0, y - h) * 0.25),
+      );
       let v = new T.Vector3(x, y + (pod ? 3.67 : 2.62), z).project(cam);
       tag.style.left = (v.x + 1) * 50 + "%";
       tag.style.top = Math.max(4, (1 - v.y) * 50) + "%";

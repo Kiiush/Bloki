@@ -95,7 +95,8 @@ try {
   await p.uncheck("#left");
   await p.click("#done");
   await p.setViewportSize({ width: 390, height: 844 });
-  assert(await p.isVisible(".rotate"));
+  assert(await p.isVisible("#stick"));
+  assert(await p.isVisible("#a"));
   await p.setViewportSize({ width: 844, height: 390 });
   let cdp = await p.context().newCDPSession(p),
     box = await p.locator("#stick").boundingBox(),
@@ -161,7 +162,47 @@ try {
       : ".card";
   for (let page of [p, q, h]) await page.locator(first).first().click();
   await h.waitForSelector(".intro");
-  if (!process.env.LONG) await snap(h, "intro");
+  if (!process.env.LONG) {
+    await snap(h, "intro");
+    await p.waitForSelector("#cue");
+    await p.setViewportSize({ width: 390, height: 844 });
+    let origin = (await get()).users[0];
+    const stickBox = await p.locator("#stick").boundingBox();
+    const jumpBox = await p.locator("#a").boundingBox();
+    const held = {
+      x: stickBox.x + stickBox.width * 0.9,
+      y: stickBox.y + stickBox.height * 0.5,
+      id: 1,
+    };
+    await touch("touchStart", [
+      held,
+      {
+        x: jumpBox.x + jumpBox.width / 2,
+        y: jumpBox.y + jumpBox.height / 2,
+        id: 2,
+      },
+    ]);
+    await p.waitForSelector("#a.held");
+    await snap(p, "portrait");
+    await h.waitForSelector(".count");
+    await wait(500);
+    const frozen = (await get()).users[0];
+    assert.deepEqual(
+      [frozen.x, frozen.y, frozen.z],
+      [origin.x, origin.y, origin.z],
+    );
+    await h.waitForSelector(".scores");
+    await h.waitForFunction(
+      (x) => window.inspectBloki().users[0].x > x + 0.05,
+      origin.x,
+      { timeout: 1000 },
+    );
+    const moved = (await get()).users[0];
+    assert(moved.y <= origin.y + 0.01);
+    await touch("touchEnd", []);
+    await p.setViewportSize({ width: 844, height: 390 });
+    console.log("portrait / countdown / held direction ok");
+  }
   await h.waitForSelector(".scores");
   await h.keyboard.press("Escape");
   await h.waitForSelector("#resume");

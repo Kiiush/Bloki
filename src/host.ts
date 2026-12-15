@@ -13,6 +13,7 @@ import {
   clamp,
   pick,
   ground,
+  bodyRadius,
 } from "./core";
 import { blank, ids, randomLook, zero, colors, type User } from "./shared";
 import { games, lobby } from "./games";
@@ -115,7 +116,7 @@ export function host(dev: boolean) {
   function change(next: string, track?: number) {
     phase = next;
     age = 0;
-    reset();
+    if (next !== "count" && next !== "play") reset();
     if (phase === "play")
       for (const p of ps) lastSignal.set(p.id, performance.now());
     if (track !== undefined) sound.play(track);
@@ -185,10 +186,11 @@ export function host(dev: boolean) {
       p.user.kind !== "phone" ||
       !p.user.online ||
       paused ||
-      !["lobby", "play"].includes(phase)
+      !["lobby", "intro", "count", "play"].includes(phase)
     )
       return;
-    const [x, z, b, q] = v;
+    const [x, z, buttons, q] = v;
+    const b = phase === "lobby" || phase === "play" ? buttons : 0;
     if (q <= (sequences.get(id) ?? -1)) return;
     sequences.set(id, q);
     p.input = {
@@ -284,7 +286,7 @@ export function host(dev: boolean) {
                 });
               else {
                 p.x = [-1.4, 1.4, -2.7, 2.7][i];
-                p.y = ground(p);
+                p.y = ground(p, bodyRadius);
                 sound.effect("go");
               }
             });
@@ -315,7 +317,7 @@ export function host(dev: boolean) {
         }
         if (
           m.t === "i" &&
-          ["lobby", "play"].includes(phase) &&
+          ["lobby", "intro", "count", "play"].includes(phase) &&
           !paused &&
           p.user.online &&
           p.user.kind === "phone"
@@ -687,20 +689,26 @@ ${ps.length < 4 ? `<div class="stack">${local() ? "" : btn("key", "key", "small 
       else next();
     }
   }
+  function label(el: HTMLElement, value: string) {
+    if (el.textContent !== value) el.textContent = value;
+  }
   function hud() {
     let clock = $("#clock");
     if (clock)
-      clock.textContent = String(
-        Math.max(
-          0,
-          Math.ceil(
-            (phase === "play"
-              ? w.game.time
-              : phase === "vote"
-                ? opts.voteTime
-                : phase === "result"
-                  ? 6
-                  : 3) - age,
+      label(
+        clock,
+        String(
+          Math.max(
+            0,
+            Math.ceil(
+              (phase === "play"
+                ? w.game.time
+                : phase === "vote"
+                  ? opts.voteTime
+                  : phase === "result"
+                    ? 6
+                    : 3) - age,
+            ),
           ),
         ),
       );
@@ -719,20 +727,31 @@ ${ps.length < 4 ? `<div class="stack">${local() ? "" : btn("key", "key", "small 
                   ? t("upper")
                   : "";
       if (w.game.id === "color" && !w.drop) {
-        hint.style.background = paints[w.safe];
-        txt = symbols[w.safe] + " " + (w.next - w.time).toFixed(1);
-      } else hint.style.background = "";
-      hint.textContent = txt;
+        if (!hint.classList.contains("target")) {
+          hint.classList.add("target");
+          hint.style.setProperty("--paint", paints[w.safe]);
+          hint.innerHTML = "<span>" + symbols[w.safe] + "</span><b></b>";
+        }
+        const remaining = Math.max(0, w.next - w.time);
+        label(hint.querySelector("b")!, remaining.toFixed(1));
+        hint.classList.toggle("urgent", remaining <= 1);
+      } else {
+        hint.classList.remove("target", "urgent");
+        label(hint, txt);
+      }
       for (let p of ps)
-        $("#stat" + p.slot).textContent = p.dead
-          ? " ×"
-          : w.game.id === "gold"
-            ? " ◉ " + p.score
-            : w.game.action
-              ? p.cd > 0
-                ? " " + p.cd.toFixed(1) + "s"
-                : " B ✓"
-              : "";
+        label(
+          $("#stat" + p.slot),
+          p.dead
+            ? " ×"
+            : w.game.id === "gold"
+              ? " ◉ " + p.score
+              : w.game.action
+                ? p.cd > 0
+                  ? " " + p.cd.toFixed(1) + "s"
+                  : " B ✓"
+                : "",
+        );
     }
     if (dev) {
       $("#fps").textContent = fps + " FPS";

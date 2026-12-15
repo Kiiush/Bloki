@@ -1,4 +1,5 @@
 import * as T from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { skin, dyes, face } from "./faces";
 import type { Look } from "./shared";
@@ -439,6 +440,45 @@ export class Doll {
       for (let s of [-1, 1])
         b(head, accent, s * 0.658, 0.01, 0, 0.222, 0.473, 0.436);
   }
+  // Each joint still animates independently. Only rigid, untextured parts share a draw.
+  batch(k: Kit, slot: number) {
+    const id = "dollParts";
+    if (!k.mats.has(id))
+      k.mats.set(
+        id,
+        new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 }),
+      );
+    [this.body, this.head, ...this.arms, ...this.feet].forEach(
+      (joint, index) => {
+        const pieces = joint.children.filter(
+          (m): m is T.Mesh<T.BufferGeometry, T.MeshStandardMaterial> =>
+            m instanceof T.Mesh &&
+            m.material instanceof T.MeshStandardMaterial &&
+            !m.children.length,
+        );
+        if (pieces.length < 2) return;
+        const chunks = pieces.map((piece) => {
+          piece.updateMatrix();
+          const g = piece.geometry.index
+            ? piece.geometry.toNonIndexed()
+            : piece.geometry.clone();
+          g.applyMatrix4(piece.matrix);
+          const colors = new Float32Array(g.getAttribute("position").count * 3);
+          for (let i = 0; i < colors.length; i += 3)
+            piece.material.color.toArray(colors, i);
+          g.setAttribute("color", new T.BufferAttribute(colors, 3));
+          return g;
+        });
+        const merged = mergeGeometries(chunks);
+        if (!merged) return;
+        const key = id + slot + "/" + index;
+        k.geos.get(key)?.dispose();
+        k.geos.set(key, merged);
+        for (const piece of pieces) piece.removeFromParent();
+        k.mesh(joint, merged, k.mats.get(id)!, 0, 0, 0);
+      },
+    );
+  }
   pose(t: number, p?: Player, mode = "idle") {
     let s = p ? Math.min(1, Math.hypot(p.vx, p.vz) / 4) : 0,
       walk = Math.sin(p?.stride || 0) * s;
@@ -450,13 +490,15 @@ export class Doll {
       i = this.look.win,
       v = t * 5 + i;
     this.body.position.y =
-      0.02 * Math.sin(t * 3) +
+      0.022 +
+      0.018 * Math.sin(t * 3) +
+      (p?.dash ? 0.105 : 0) +
       Math.abs(walk) * 0.085 +
       pop * pop * 6 +
       (happy ? Math.abs(Math.sin(v)) * (i % 2 ? 0.26 : 0.51) : 0);
     this.body.scale.set(1 + landing * 0.42, 1 - landing, 1 + landing * 0.42);
     this.body.rotation.set(
-      p?.dash ? 0.57 : p?.hit ? -0.46 : bad ? 0.36 : s * 0.099,
+      p?.dash ? 0.38 : p?.hit ? -0.46 : bad ? 0.36 : s * 0.099,
       happy && i === 3 ? t * 4 : 0,
       p?.hit
         ? 0.42 * Math.sin(t * 24)

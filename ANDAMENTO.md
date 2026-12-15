@@ -11,7 +11,15 @@
 - [x] Canal direto opcional por WebRTC negociado no WebSocket. Sem servidor TURN externo. Nenhuma câmera ou entrada de áudio.
 - [x] Inicialização local para Windows, servidor de rede, laboratório e guia de manutenção.
 
-## Evidências
+## Revisão de controles e desempenho
+
+- O controle aceita as duas orientações. Durante as regras e a contagem, os botões respondem ao toque sem disparar ações. O direcional mantido começa a mover o jogador na largada.
+- O Cor Certa mostra o símbolo em destaque com tempo em décimos. O Chão Traiçoeiro usa um piso de 8 × 8 a 10 × 10 conforme o número de participantes. Os blocos passam de laranja a vermelho antes da queda.
+- A colisão com caixas e rampas leva em conta o raio do corpo. Os 16 testes passaram, incluindo queda no piso único, investidas diagonais, salto e passagem pelas duas rampas.
+- Em uma amostra de 90 quadros por cena no Chrome a 1280 × 720 com quatro personagens, as chamadas de desenho por quadro caíram de 297 para 111 no Chão Traiçoeiro, de 478 para 137 no Cor Certa e de 620 para 186 no Febre do Ouro. A taxa permaneceu em 165 a 166 FPS. Os acessórios e as moedas variam a cada execução. Para repetir, rode `node tests/render.mjs` com o servidor local ativo.
+- O teste de navegador confirmou toque simultâneo em retrato, posição fixa na contagem e saída sem levantar o dedo. O teste usou emulação no Chrome.
+
+## Evidências da primeira publicação
 
 Testes em Chrome automatizado por Playwright no Windows. As sessões móveis eram contextos separados no mesmo computador, com emulação de toque. Foram usados 1280 × 720, 1120 × 660 e 1440 × 900 no anfitrião, e 844 × 390, 390 × 844 e 740 × 360 em controles.
 

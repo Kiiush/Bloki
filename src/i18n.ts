@@ -77,7 +77,6 @@ const words = {
   vib: ["Vibrar", "Vibrate"],
   left: ["Canhoto", "Left-handed"],
   sens: ["Sensibilidade", "Sensitivity"],
-  rotate: ["Gire o celular para jogar", "Rotate your phone to play"],
   wait: ["Aguardando o anfitrião", "Waiting for the host"],
   reconnect: ["Reconectando…", "Reconnecting…"],
   connecting: ["Conectando…", "Connecting…"],
@@ -107,8 +106,8 @@ const words = {
     "Knock rivals off with a charge. Jump to dodge and avoid the shrinking edge.",
   ],
   floorRule: [
-    "Pise e corra! Os blocos somem em 0,7 s. Sobreviva à queda pelos quatro andares.",
-    "Keep moving! Tiles vanish in 0.7 s. Be the last one standing across four floors.",
+    "Pise e corra! Os blocos somem em 0,7 s. Seja o último a ficar de pé.",
+    "Keep moving! Tiles vanish in 0.7 s. Be the last one standing.",
   ],
   goldRule: [
     "Colete bronze (1), prata (3) e ouro (5). Corra para a chuva de ouro nos últimos 10 s!",

@@ -9,7 +9,7 @@ Festa em uma tela, para 2 a 4 pessoas ou bots. Os jogadores usam os próprios ce
 1. Abra o jogo no notebook ou PC, de preferência em paisagem. Se quiser usar uma TV, espelhe a tela do computador. Ative o áudio com um clique.
 2. Clique em **Criar sala**. Deixe a aba visível. O anfitrião pode ficar só com a tela.
 3. Cada jogador escaneia o QR ou abre o link de entrada e digita o código de cinco caracteres. Também é possível copiar o convite do lobby. Compartilhe-o só com quem vai participar.
-4. Escolha seu nome e entre. Em **Visual**, troque peças e cores. Em **Controles**, ajuste o joystick, o tamanho dos botões, a sensibilidade, a vibração e o lado das mãos. O navegador salva o perfil localmente. Gire o aparelho para jogar.
+4. Escolha seu nome e entre. Em **Visual**, troque peças e cores. Em **Controles**, ajuste o joystick, o tamanho dos botões, a sensibilidade, a vibração e o lado das mãos. O navegador salva o perfil localmente. Jogue com o celular em pé ou deitado. Durante a contagem, mantenha o direcional na posição desejada para sair no JÁ!
 5. Na engrenagem do anfitrião, escolha 3, 5, 10 ou 15 rodadas, votação de 10, 15 ou 30 segundos, dificuldade dos bots, jogos habilitados, qualidade, idioma e volumes. Para jogar sozinho, use **Jogar no teclado** e **Adicionar bot**. Até três bots podem acompanhar um jogador.
 6. Inicie a partida. Cada participante vota em um cartão. No teclado, use 1 a 3 ou clique. Se só um jogo estiver ativo, a partida começa direto na apresentação. Após as regras e a contagem, jogue. No final, os celulares podem pedir revanche e o anfitrião decide entre repetir e voltar ao lobby.
 
@@ -28,7 +28,7 @@ Para reduzir o atraso, conecte os celulares e o computador à mesma rede Wi-Fi. 
 | Jogo | Objetivo | Tempo máximo |
 | --- | --- | --- |
 | Rei da Plataforma | Acerte investidas e pule para escapar. A borda avisa e encolhe a partir de 15 s. | 60 s |
-| Chão Traiçoeiro | Economize os blocos dos quatro andares. Cada bloco dura mais 0,7 s após o primeiro passo. | 60 s |
+| Chão Traiçoeiro | Sobreviva em um único piso. Cada bloco dura mais 0,7 s após o primeiro passo. | 60 s |
 | Febre do Ouro | Colete bronze, prata e ouro de valores 1, 3 e 5. A seta aponta a região da chuva de ouro nos últimos 10 s. | 45 s |
 | Gira-Gira | Pule a barra baixa e evite saltar sob a alta, que chega aos 30 s. Recupere o equilíbrio após o impacto. | 60 s |
 | Cor Certa | Alcance a cor e o símbolo indicados antes da queda dos blocos errados. O prazo diminui até 2,15 s. | 60 s |
@@ -105,9 +105,9 @@ Os segredos `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID` já estão configur
 
 ## Resultados de 14/12/2026
 
-A [versão publicada](https://github.com/Kiiush/Bloki/actions/runs/49365708990) passou pelos testes de três rodadas em tempo normal e 15 com relógio acelerado, até pódio e revanche. Os 23 arquivos hospedados coincidiram com o build local. Os 13 testes de regras passaram, incluindo 135 rodadas simuladas.
+A [primeira versão publicada](https://github.com/Kiiush/Bloki/actions/runs/49365708990) passou pelos testes de três rodadas em tempo normal e 15 com relógio acelerado, até pódio e revanche. Os 23 arquivos hospedados coincidiram com o build local. Os 13 testes de regras passaram, incluindo 135 rodadas simuladas.
 
-Em Chrome a 1280 × 720 no PC de teste, a partida pública em tempo normal teve mediana de **165 FPS** e **2 ms de ida e volta** após conectar o canal direto. Uma partida pública anterior só por WebSocket apresentou **327 ms**. O teste com quatro controles na versão final registrou um eco de **365 ms** no controle que usou apenas WebSocket. A conexão direta pode melhorar bastante a resposta.
+Em Chrome a 1280 × 720 no PC de teste, a partida pública em tempo normal teve mediana de **165 FPS** e **2 ms de ida e volta** após conectar o canal direto. Uma partida pública anterior só por WebSocket apresentou **327 ms**. O teste com quatro controles nessa versão registrou um eco de **365 ms** no controle que usou apenas WebSocket. A conexão direta pode melhorar bastante a resposta.
 
 Os controles foram emulados no mesmo PC, inclusive no teste de quatro jogadores. Faltam medições em celulares físicos, TVs e redes diferentes. A memória JS amostrada nos resultados das 15 rodadas públicas ficou entre 10 e 36 MB. Consulte [ANDAMENTO.md](ANDAMENTO.md) para o método, correções e limitações.
 

@@ -624,6 +624,70 @@ select {
   top: 3%;
   text-shadow: 0 2px #0007;
 }
+#hint.target {
+  top: 36%;
+  left: 90%;
+  display: grid;
+  justify-items: center;
+  gap: 1.2vmin;
+  padding: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+  animation: reveal 0.23s ease-out;
+}
+#hint.target span {
+  display: grid;
+  place-items: center;
+  width: 14vmin;
+  aspect-ratio: 1;
+  font:
+    bold 9.6vmin/1 "Segoe UI Symbol",
+    sans-serif;
+  color: white;
+  background: var(--paint);
+  border: 0.65vmin solid white;
+  border-radius: 24%;
+  box-shadow:
+    inset 0 -1vmin #27103730,
+    0 0.75vmin #281654,
+    0 1.3vmin 2vmin #27103755;
+  text-shadow: 0 0.42vmin #3512494d;
+}
+#hint.target b {
+  background: #23154c;
+  color: white;
+  border-radius: 50px;
+  min-width: 10vmin;
+  font-size: 4.2vmin;
+  line-height: 1.2;
+  text-align: center;
+}
+#hint.urgent b {
+  background: #bc1949;
+}
+@keyframes reveal {
+  from {
+    opacity: 0;
+    scale: 0.78;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+@media (max-aspect-ratio: 3/2) {
+  #hint.target {
+    left: auto;
+    right: 1.5vw;
+    top: max(13%, 72px);
+    transform: none;
+  }
+  #hint.target span {
+    width: 11vmin;
+    font-size: 7.5vmin;
+  }
+}
 .scores {
   bottom: 1.4%;
   gap: 6px;
@@ -776,7 +840,8 @@ select {
   flex-direction: column;
   gap: 0;
   aspect-ratio: 1;
-  width: calc(min(19vw, 38dvh) * var(--button));
+  max-width: 47%;
+  width: calc(min(22.8vw, 47dvh) * var(--button));
   font-size: min(9vw, 17dvh);
   padding: 0 0 10px;
   border: 5px solid var(--ink);
@@ -789,7 +854,8 @@ select {
   touch-action: none;
 }
 .buttons #a:only-child {
-  width: calc(min(30vw, 56dvh) * var(--button));
+  max-width: 92%;
+  width: calc(min(35vw, 65dvh) * var(--button));
 }
 .buttons #b {
   background: #ff6799;
@@ -798,14 +864,18 @@ select {
     0 7px #1e1546;
   transform: translateY(8dvh);
 }
-.buttons #b.held {
-  transform: translateY(calc(8dvh + 4px)) !important;
-}
 .buttons small {
   font-size: clamp(14px, 2.2vw, 32px);
 }
-.rotate {
-  display: none;
+#cue {
+  color: #ffdb45;
+  font-size: clamp(15px, 3vmin, 22px);
+}
+#stick:active {
+  border-color: #89efff;
+  box-shadow:
+    inset 0 0 0 12px #71e9ff29,
+    0 0 24px #5beaff38;
 }
 .buttons button:hover:enabled {
   transform: none;
@@ -905,17 +975,37 @@ select {
   }
 }
 @media (orientation: portrait) {
-  .rotate {
-    position: absolute;
-    inset: 0;
-    display: grid;
-    align-content: center;
-    place-items: center;
-    z-index: 1;
-    background: #31235d;
-    font: 34px "Lilita One";
-    text-align: center;
-    padding: 28px;
+  #stick {
+    width: min(46vw, calc(40vw * var(--stick)));
+  }
+  .buttons {
+    flex-direction: column;
+    gap: 3dvh;
+  }
+  .buttons button,
+  .buttons #a:only-child {
+    width: calc(min(37vw, 30dvh) * var(--button));
+    max-width: 94%;
+    font-size: min(16vw, 13dvh);
+  }
+  .buttons #a:only-child {
+    width: calc(41vw * var(--button));
+  }
+  .buttons #b {
+    transform: none;
+  }
+  #pad .buttons #b.held {
+    transform: translateY(4px) !important;
+  }
+  .grip {
+    margin-top: 15dvh;
+  }
+  .padtop {
+    padding: 0 8px;
+    gap: 6px;
+  }
+  .padtop button {
+    padding: 5px 8px;
   }
   .padtop {
     z-index: 2;
