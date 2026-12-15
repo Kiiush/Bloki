@@ -1,3 +1,4 @@
+import { motionBatch } from "../effects";
 import { aim, below, dist, grid, pick, tileSize, type Game } from "../core";
 export const floor: Game = {
   id: "floor",
@@ -7,6 +8,48 @@ export const floor: Game = {
   time: 60,
   track: 4,
   speed: 4.3,
+  decorate(stage, w) {
+    // The growing fissure also signals collapse when colors are hard to tell apart.
+    const line = stage.kit.box(
+      stage.root,
+      "#732344",
+      0,
+      0,
+      0,
+      0.086,
+      0.026,
+      1,
+      0,
+    );
+    const cracks = motionBatch(line, w.tiles.length * 3);
+    const cuts = [
+      [-0.09, -0.39, 0.64, 0.57],
+      [-0.08, 0, -0.94, 0.41],
+      [-0.07, 0.38, 0.66, 0.59],
+    ];
+    let last = -1;
+    return () => {
+      if (last === w.time) return;
+      last = w.time;
+      cracks.count = 0;
+      for (const tile of w.tiles) {
+        if (tile.off || !tile.until) continue;
+        const progress = 1 - (tile.until - w.time) / 0.7;
+        for (let i = 0; i < cuts.length; i++) {
+          const size = Math.min(1, progress * 4 - i);
+          if (size <= 0) break;
+          const [x, z, a, length] = cuts[i];
+          line.position.set(tile.x + x, 0.025, tile.z + z);
+          line.rotation.y = a;
+          line.scale.set(0.7 + progress, 1, length * size);
+          line.updateMatrix();
+          cracks.setMatrixAt(cracks.count++, line.matrix);
+        }
+      }
+      cracks.visible = cracks.count > 0;
+      if (cracks.visible) cracks.instanceMatrix.needsUpdate = true;
+    };
+  },
   setup(w) {
     w.size = w.players.length + 6;
     w.tiles = grid(w.size);

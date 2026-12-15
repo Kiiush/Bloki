@@ -1,3 +1,5 @@
+import { motionBatch } from "../effects";
+import * as T from "three";
 import { aim, dist, ground, island, type Game, type World } from "../core";
 export const goldRules = { bronze: 0.7, silver: 0.25, max: 22, interval: 0.44 };
 function spawn(w: World, rain = false) {
@@ -38,23 +40,39 @@ export const gold: Game = {
   track: 5,
   decorate(stage, w) {
     const k = stage.kit;
-    const rain = Array.from({ length: 22 }, (_, i) =>
-      k.disc(
-        stage.root,
-        i % 2 ? "#ffe63f" : "#fff1ad",
-        0,
-        0,
-        0,
-        0.142,
-        0.062,
-        9,
-      ),
-    );
-    return (t) =>
-      rain.forEach((o, i) => {
-        o.visible = w.rain;
-        if (!w.rain) return;
-        let q = (t * 0.93 + i * 0.417) % 1;
+    const o = k.disc(stage.root, "#fff", 0, 0, 0, 0.142, 0.062, 9);
+    const rain = motionBatch(o, 22);
+    const tint = new T.Color();
+    for (let i = 0; i < rain.count; i++)
+      rain.setColorAt(i, tint.set(i % 2 ? "#ffe63f" : "#fff1ad"));
+    // A brief four-point glint distinguishes the five-point coins from bronze.
+    const ray = k.box(stage.root, "#fff8ce", 0, 0, 0, 0.075, 0.035, 0.36, 0);
+    const glints = motionBatch(ray, 2 * (goldRules.max + 10));
+    return (t) => {
+      glints.count = 0;
+      for (let i = 0; i < w.coins.length; i++) {
+        const c = w.coins[i];
+        if (c.value !== 5) continue;
+        const pulse = Math.max(0, Math.sin(4 * t + c.x + c.z));
+        if (!pulse) continue;
+        ray.scale.setScalar(pulse * pulse);
+        ray.position.set(
+          c.x + 0.26,
+          c.y + 0.35 + 0.12 * Math.sin(i + t * 4),
+          c.z - 0.1,
+        );
+        for (let j = 0; j < 2; j++) {
+          ray.rotation.y = (j * Math.PI) / 2 + t * 1.1;
+          ray.updateMatrix();
+          glints.setMatrixAt(glints.count++, ray.matrix);
+        }
+      }
+      glints.visible = glints.count > 0;
+      if (glints.visible) glints.instanceMatrix.needsUpdate = true;
+      rain.visible = w.rain;
+      if (!w.rain) return;
+      for (let i = 0; i < rain.count; i++) {
+        const q = (t * 0.93 + i * 0.417) % 1;
         o.position.set(
           w.zone + 1.97 * Math.cos(i * 2.4),
           5 - 4.68 * q,
@@ -62,7 +80,11 @@ export const gold: Game = {
         );
         o.rotation.x = t * 6 + i;
         o.scale.setScalar(Math.sin(q * Math.PI));
-      });
+        o.updateMatrix();
+        rain.setMatrixAt(i, o.matrix);
+      }
+      rain.instanceMatrix.needsUpdate = true;
+    };
   },
   floor: island,
   finish: () => false,
@@ -91,7 +113,7 @@ export const gold: Game = {
       if (p) {
         p.score += c.value;
         w.coins.splice(w.coins.indexOf(c), 1);
-        w.event("coin", p);
+        w.event("coin", p, c.value);
       }
     }
   },

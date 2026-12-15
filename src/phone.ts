@@ -1,4 +1,5 @@
 import { Direct } from "./direct";
+import "./pad.css";
 import {
   ids,
   blank,
@@ -68,7 +69,11 @@ export function phone(initial: string) {
   function receive(m: any) {
     if (m.t === "echo") {
       rtt = Math.max(0, Math.round(performance.now() - m.at));
-      if ($("#lat")) $("#lat").textContent = rtt + " ms";
+      const latency = $("#lat");
+      if (latency) {
+        latency.textContent = rtt + " ms";
+        latency.classList.toggle("slow", rtt > 160);
+      }
       checking = false;
     }
   }
@@ -185,10 +190,15 @@ export function phone(initial: string) {
       state.game +
       (state.votes[link.id] || "") +
       state.rematch.includes(link.id);
-    const preparing = state.phase === "intro" || state.phase === "count";
     if (view === next) {
       const cue = document.getElementById("cue");
-      if (cue) cue.hidden = !preparing;
+      if (cue && cue.dataset.phase !== state.phase) {
+        cue.dataset.phase = state.phase;
+        if (state.phase === "play") {
+          cue.textContent = t("go");
+          buzz();
+        }
+      }
       return;
     }
     clear();
@@ -222,12 +232,28 @@ export function phone(initial: string) {
       "--button",
       pref.size / 100 + "",
     );
-    app.innerHTML = `<div id="pad" class="${pref.left ? "left" : ""}"><div class="padtop"><span class="pill">● ${profile.name} &nbsp; <small id="lat">${rtt ? rtt + " ms" : code}</small></span>${lobby ? btn("look", "look", "small") + btn("controls", "controls", "small") : ghost ? `<b>${t("ghost")}</b>` : `<b id="cue" ${state.phase === "play" ? "hidden" : ""}>${t("ready")}</b>`}<button id="wide" class="square">⛶</button></div><div class="grip"><div id="stick"><i></i></div></div>
+    const header = lobby
+      ? btn("look", "look", "small") + btn("controls", "controls", "small")
+      : ghost
+        ? `<b>${t("ghost")}</b>`
+        : `<div class="pad-game">${t(state.game)}${state.phase === "play" ? "" : `<b role="status" id="cue" data-phase="${state.phase}">${t("ready")}</b>`}</div>`;
+    app.innerHTML = `<div id="pad" class="${pref.left ? "left" : ""}"><div class="padtop"><span class="pill"><span class="pad-avatar"></span><span class="pad-name">${profile.name}</span><small id="lat" class="${rtt > 160 ? "slow" : ""}">${rtt ? rtt + " ms" : code}</small></span>${header}<button id="wide" aria-label="${t("fullscreen")}" class="square">⛶</button></div><div class="grip"><div id="stick"><i></i></div></div>
 ${ghost ? "" : `<div class="grip buttons">${state.action ? `<button id="b">B<small>${t(state.action)}</small></button>` : ""}<button id="a">A<small>${t("jump")}</small></button></div>`}
 </div>`;
+    const avatar = $(".pad-avatar");
+    avatar.style.backgroundColor = skin[profile.look.skin];
+    const portrait = face(profile.look.face);
+    const icon = document.createElement("canvas");
+    icon.width = 72;
+    icon.height = 48;
+    icon.getContext("2d")?.drawImage(portrait, 0, 0, 72, 48);
+    avatar.append(icon);
+    $("#pad").oncontextmenu = (e) => e.preventDefault();
+    if (!document.fullscreenEnabled) $("#wide").remove();
     click("wide", async () => {
       try {
-        await document.documentElement.requestFullscreen();
+        if (document.fullscreenElement) await document.exitFullscreen();
+        else await document.documentElement.requestFullscreen();
       } catch {}
     });
     click("look", () => edit(true));
@@ -245,18 +271,23 @@ ${ghost ? "" : `<div class="grip buttons">${state.action ? `<button id="b">B<sma
       last = performance.now();
       changed = false;
     }
-    function stop() {
+    let interval: number | undefined, bounds: DOMRect;
+    function stopStick() {
+      clearInterval(interval);
       active = -1;
       x = z = 0;
       knob.style.transform = "";
       send();
+    }
+    function stop() {
+      stopStick();
       document
         .querySelectorAll(".held")
         .forEach((el) => el.classList.remove("held"));
     }
     function move(e: PointerEvent) {
       if (active !== e.pointerId) return;
-      let r = stick.getBoundingClientRect(),
+      let r = bounds,
         dx = e.clientX - r.left - r.width / 2,
         dz = e.clientY - r.top - r.height / 2,
         scale = Math.max(
@@ -275,20 +306,19 @@ ${ghost ? "" : `<div class="grip buttons">${state.action ? `<button id="b">B<sma
     stick.onpointerdown = (e) => {
       if (active >= 0) return;
       active = e.pointerId;
+      bounds = stick.getBoundingClientRect();
       stick.setPointerCapture(active);
       move(e);
+      interval = window.setInterval(() => {
+        if (changed || ((x || z) && performance.now() - last > 150)) send();
+      }, 40);
     };
     stick.onpointermove = move;
     stick.onpointerup =
       stick.onpointercancel =
       stick.onlostpointercapture =
         (e) => {
-          if (active === e.pointerId) {
-            active = -1;
-            x = z = 0;
-            knob.style.transform = "";
-            send();
-          }
+          if (active === e.pointerId) stopStick();
         };
     for (let id of ["a", "b"]) {
       let el = $("#" + id);
@@ -312,9 +342,10 @@ ${ghost ? "" : `<div class="grip buttons">${state.action ? `<button id="b">B<sma
       }
     };
     probe();
-    let interval = setInterval(() => {
-      if (changed || ((x || z) && performance.now() - last > 150)) send();
-    }, 40);
+    const resize = () => {
+      if (active >= 0) bounds = stick.getBoundingClientRect();
+    };
+    window.addEventListener("resize", resize);
     let ping = setInterval(() => {
       checking = false;
       probe();
@@ -323,7 +354,7 @@ ${ghost ? "" : `<div class="grip buttons">${state.action ? `<button id="b">B<sma
     document.addEventListener("visibilitychange", stop);
     clear = () => {
       stop();
-      clearInterval(interval);
+      window.removeEventListener("resize", resize);
       clearInterval(ping);
       window.removeEventListener("blur", stop);
       document.removeEventListener("visibilitychange", stop);
@@ -341,13 +372,18 @@ ${ghost ? "" : `<div class="grip buttons">${state.action ? `<button id="b">B<sma
     });
     bindLang(() => edit(false));
     if (!looks) {
-      modal.querySelectorAll("input").forEach(
-        (el) =>
-          (el.oninput = () => {
-            pref[el.id] = el.type === "checkbox" ? el.checked : +el.value;
-            save();
-          }),
-      );
+      modal.querySelectorAll("input").forEach((el) => {
+        const output = document.createElement("output");
+        if (el.type === "range") {
+          output.textContent = el.value + "%";
+          el.before(output);
+        }
+        el.oninput = () => {
+          pref[el.id] = el.type === "checkbox" ? el.checked : +el.value;
+          output.textContent = el.value + "%";
+        };
+        el.onchange = () => localStorage.setItem("pad", JSON.stringify(pref));
+      });
       return;
     }
     function update() {

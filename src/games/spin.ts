@@ -1,3 +1,4 @@
+import { batchTrim } from "../effects";
 import { aim, center, dist, disc, fall, type Game } from "../core";
 export const spin: Game = {
   id: "spin",
@@ -8,6 +9,8 @@ export const spin: Game = {
   track: 6,
   decorate(stage, w) {
     const k = stage.kit;
+    batchTrim(stage.ring!);
+    stage.bars.forEach(batchTrim);
     const gears = [-1, 1].map((sign) => {
       let gear = k.disc(
         stage.root,
@@ -30,11 +33,17 @@ export const spin: Game = {
           0.52,
           0.45,
           0.68,
+          0.04,
         ).rotation.y = a;
       }
       k.disc(gear, "#88b7ff", 0, 0.29, 0, 1.35, 0.17);
       k.disc(gear, "#ffad2d", 0, 0.52, 0, 0.65, 0.4, 6);
       k.box(gear, "#56376c", 0, 0.73, 0, 0.75, 0.04, 0.13);
+      batchTrim(gear);
+      gear.traverse((part) => {
+        part.castShadow = false;
+        part.receiveShadow = false;
+      });
       return gear;
     });
     return () =>

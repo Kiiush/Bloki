@@ -4,6 +4,10 @@
 
 Festa em uma tela, para 2 a 4 pessoas ou bots. Os jogadores usam os próprios celulares e acompanham a mesma tela. A interface está disponível em português brasileiro e inglês.
 
+Para praticar, abra **Treinar com bots**, escolha de um a três adversários e selecione um dos cinco jogos. O treino usa o teclado e dispensa a criação de uma sala. Dá para reiniciar pela pausa ou repetir depois do resultado.
+
+Em **Configurações → Gráficos**, a opção **Automático** ajusta a resolução da cena 3D quando a taxa de quadros cai por alguns segundos. O texto permanece na resolução da tela. As opções manuais continuam disponíveis e as preferências salvas são preservadas.
+
 ## Primeira partida
 
 1. Abra o jogo no notebook ou PC, de preferência em paisagem. Se quiser usar uma TV, espelhe a tela do computador. Ative o áudio com um clique.
@@ -15,11 +19,13 @@ Festa em uma tela, para 2 a 4 pessoas ou bots. Os jogadores usam os próprios ce
 
 | Ação | Celular | Teclado do anfitrião |
 | --- | --- | --- |
-| Mover | Joystick de 360° | WASD |
+| Mover | Joystick de 360° | WASD ou setas |
 | Pular | A | Espaço |
 | Investida ou dash | B | Shift |
-| Fantasma | Só joystick | WASD |
+| Fantasma | Só joystick | WASD ou setas |
 | Pausar ou encerrar | Reservado ao anfitrião | Esc ou botão de pausa |
+| Tela cheia | Botão ⛶ | F |
+| Ativar ou silenciar o áudio | — | M |
 
 Para reduzir o atraso, conecte os celulares e o computador à mesma rede Wi-Fi. Se a rede de visitantes isolar dispositivos, o jogo pode precisar passar pela internet. A partida depende de todos verem a tela principal. O site não transmite vídeo para quem está em outro lugar.
 

@@ -3,8 +3,15 @@ const b = await chromium.launch({ channel: "chrome" });
 try {
   let h = await b.newPage({ viewport: { width: 1280, height: 720 } });
   await h.addInitScript(() => {
-    let draws = 0,
+    let frames = 0,
+      draws = 0,
       tris = 0;
+    const proto = WebGL2RenderingContext.prototype;
+    const clear = proto.clear;
+    proto.clear = function (mask) {
+      if (!this.getParameter(this.FRAMEBUFFER_BINDING)) frames++;
+      return clear.call(this, mask);
+    };
     for (let key of [
       "drawElements",
       "drawArrays",
@@ -23,12 +30,14 @@ try {
       };
     }
     window.sample = async () => {
-      draws = tris = 0;
+      frames = draws = tris = 0;
       let now = performance.now();
       for (let i = 0; i < 90; i++) await new Promise(requestAnimationFrame);
-      return [90000 / (performance.now() - now), draws / 90, tris / 90].map(
-        Math.round,
-      );
+      return [
+        (frames * 1000) / (performance.now() - now),
+        draws / frames,
+        tris / frames,
+      ].map(Math.round);
     };
   });
   await h.goto((process.env.URL || "http://127.0.0.1:8787") + "/?dev");

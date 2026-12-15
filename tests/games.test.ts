@@ -172,3 +172,33 @@ test("Both ramps join their platforms and jumps land on top", () => {
   assert.equal(p.y, 1.14);
   assert(p.ground);
 });
+test("Jump just past a ledge and prevent a second jump in midair", () => {
+  const w = new World(games.floor, players(2)),
+    p = w.players[0];
+  p.user.kind = "phone";
+  w.tick();
+  for (const t of w.tiles) t.off = true;
+  w.tick();
+  assert(!p.ground);
+  p.input.a = true;
+  w.tick();
+  const rising = p.vy;
+  assert(rising > 0);
+  p.input.a = true;
+  w.tick();
+  assert(p.vy < rising);
+  p.input.a = false;
+  for (let i = 0; i < 28; i++) w.tick();
+  assert(p.vy < 0);
+});
+test("Buffer a tap just before landing", () => {
+  const w = new World(games.gold, players(2)),
+    p = w.players[0];
+  p.user.kind = "phone";
+  p.reset(0, 0, 0.08);
+  p.ground = false;
+  p.vy = -3;
+  p.input.a = true;
+  for (let i = 0; i < 4; i++) w.tick();
+  assert(p.vy > 0);
+});

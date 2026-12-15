@@ -42,7 +42,48 @@ export class Stage {
   level = 1;
   world!: World;
   decorate?: (seconds: number) => void;
-  particles: { mesh: T.Mesh; vel: T.Vector3; life: number }[] = [];
+  private confetti?: T.InstancedMesh;
+  private particleCount = 0;
+  private pool = Array.from({ length: 110 }, () => ({
+    pos: new T.Vector3(),
+    vel: new T.Vector3(),
+    tint: new T.Color(),
+    life: 0,
+    spin: 0,
+  }));
+  private labelsUsed = 0;
+  private positions = Array.from({ length: 4 }, () => ({
+    x: 0,
+    y: 0,
+    width: 0,
+  }));
+  private projection = new T.Vector3();
+  private scale = 1;
+  private sampleTime = 0;
+  private frames = 0;
+  private fast = 0;
+  private shadowTime = 0;
+  // Leave manual quality levels alone. Require sustained headroom before scaling up.
+  adapt(dt: number) {
+    if (this.level !== 3 || dt <= 0 || dt > 0.12) return;
+    this.sampleTime += dt;
+    this.frames++;
+    if (this.sampleTime < 1.5) return;
+    const fps = this.frames / this.sampleTime;
+    this.frames = this.sampleTime = 0;
+    this.fast = fps > 57 ? this.fast + 1 : 0;
+    const next =
+      fps < 48
+        ? Math.max(0.6, this.scale - 0.12)
+        : this.fast >= 4
+          ? Math.min(1, this.scale + 0.06)
+          : this.scale;
+    if (next !== this.scale) {
+      this.scale = next;
+      this.fast = 0;
+      this.resize();
+    }
+  }
   constructor() {
     this.labels.className = "labels";
     document.body.prepend(this.renderer.domElement, this.labels);
@@ -68,7 +109,13 @@ export class Stage {
   }
   resize = () => {
     this.renderer.setPixelRatio(
-      Math.min(devicePixelRatio, [0.77, 1.25, 2][this.level]),
+      this.level === 3
+        ? Math.min(
+            devicePixelRatio,
+            1.4,
+            Math.sqrt(2304000 / (innerWidth * innerHeight)),
+          ) * this.scale
+        : Math.min(devicePixelRatio, [0.77, 1.25, 2][this.level]),
     );
     this.renderer.setSize(innerWidth, innerHeight);
     this.sun.castShadow = !!this.level;
@@ -85,7 +132,9 @@ export class Stage {
     this.kit.dispose();
     this.kit = new Kit();
     this.root = group(this.scene);
-    this.particles = [];
+    this.confetti = undefined;
+    this.particleCount = 0;
+    this.shadowTime = 1;
     this.bars = [];
     this.disco = [];
     this.coins = [];
@@ -142,6 +191,16 @@ export class Stage {
       });
       this.root.add(batch);
     }
+  }
+  gain(p: Player, value: number) {
+    const actor = this.actors.get(p.id);
+    if (!actor) return;
+    const point = document.createElement("b");
+    point.className = "coin-pop";
+    point.textContent = "+" + value;
+    point.style.translate = actor.tag.style.translate;
+    this.labels.append(point);
+    setTimeout(() => point.remove(), 620);
   }
   redress(p: Player) {
     let a = this.actors.get(p.id)!;
@@ -255,6 +314,7 @@ export class Stage {
             0.107,
           );
     }
+    this.batchScenery(true);
     for (let i = 0; i < 3; i++) {
       let t = group(r, 3.76 - i * 0.68, 3.64 + i * 0.4, -1.74);
       k.ball(t, ["#ffbd22", "#ff4382", "#4482ff"][i], 0, 0, 0, 0.49).scale.y =
@@ -553,29 +613,64 @@ export class Stage {
     });
   }
   burst(p: Player, count = 11, party = false) {
-    let k = this.kit;
-    for (let i = 0; i < count && this.particles.length < 110; i++) {
-      let mesh = k.box(
-        this.root,
-        party ? paints[i % 6] : "#fff5a8",
-        party ? (Math.random() - 0.5) * 16 : p.x,
-        party ? 7 : p.y + 0.4,
-        party ? (Math.random() - 0.5) * 8 : p.z,
-        0.142,
-        0.194,
-        0.055,
-        0,
+    if (!this.confetti) {
+      const geo = this.kit.geo(
+        "confetti",
+        () => new T.BoxGeometry(0.142, 0.194, 0.055),
       );
-      this.particles.push({
-        mesh,
-        vel: new T.Vector3(
-          Math.random() * 5 - 2.5,
-          party ? 0 : Math.random() * 6,
-          Math.random() * 5 - 2.5,
-        ),
-        life: party ? 2.4 : 0.45,
-      });
+      const pieces = (this.confetti = new T.InstancedMesh(
+        geo,
+        this.kit.mat("#fff"),
+        this.pool.length,
+      ));
+      pieces.count = 0;
+      pieces.frustumCulled = false;
+      pieces.instanceMatrix.setUsage(T.DynamicDrawUsage);
+      this.root.add(pieces);
     }
+    for (let i = 0; i < count && this.particleCount < this.pool.length; i++) {
+      const part = this.pool[this.particleCount++];
+      part.pos.set(
+        party ? (Math.random() - 0.5) * 16 : p.x,
+        party ? 7 : p.y + 0.32,
+        party ? (Math.random() - 0.5) * 8 : p.z,
+      );
+      part.tint.set(
+        party ? paints[i % 6] : i % 3 === 0 ? colors[p.slot] : "#fff5a8",
+      );
+      part.vel.set(
+        Math.random() * 5 - 2.5,
+        party ? 0 : Math.random() * 6,
+        Math.random() * 5 - 2.5,
+      );
+      part.spin = Math.random() * TAU;
+      part.life = party ? 2.4 : 0.45;
+    }
+  }
+  private updateParticles(dt: number, pod: boolean) {
+    const batch = this.confetti;
+    if (!batch || !this.particleCount) return;
+    for (let i = 0; i < this.particleCount;) {
+      const part = this.pool[i];
+      part.life -= dt;
+      if (part.life <= 0) {
+        this.pool[i] = this.pool[--this.particleCount];
+        this.pool[this.particleCount] = part;
+        continue;
+      }
+      part.vel.y -= dt * (pod ? 3 : 14);
+      part.pos.addScaledVector(part.vel, dt);
+      part.spin += dt * 7;
+      this.matrix
+        .makeRotationZ(part.spin)
+        .scale(this.projection.setScalar(Math.min(1, part.life * 6)))
+        .setPosition(part.pos);
+      batch.setMatrixAt(i, this.matrix);
+      batch.setColorAt(i++, part.tint);
+    }
+    batch.count = this.particleCount;
+    batch.instanceMatrix.needsUpdate = true;
+    if (batch.instanceColor) batch.instanceColor.needsUpdate = true;
   }
   render(dt: number, age: number, phase: string) {
     this.t += dt;
@@ -714,12 +809,14 @@ export class Stage {
         if (batch.instanceColor) batch.instanceColor.needsUpdate = true;
       }
     }
+    this.labelsUsed = 0;
     ps.forEach((p, i) => {
       let { d, tag, shadow } = this.actors.get(p.id)!,
         active = pod ? age > (ps.length - i) * 0.27 : !p.dead;
       d.root.visible = shadow.visible = !!active;
       tag.hidden = menu || (pod && !active);
       if (!active && !pod) {
+        tag.style.translate = "";
         tag.classList.add("ghost");
         tag.style.left = "clamp(8vw, " + p.gx * 100 + "%, 92vw)";
         tag.style.top = p.gy * 100 + "%";
@@ -750,25 +847,46 @@ export class Stage {
       d.pose(t + i * 1.8, menu ? undefined : p, mode);
       let h = menu || pod ? y : g.floor(w, p);
       shadow.position.set(x, h + 0.028, z);
-      shadow.visible = h > -50;
+      shadow.visible = active && h > -50;
       shadow.scale.setScalar(
         menu ? 1.57 : Math.max(0.54, 1 - Math.max(0, y - h) * 0.25),
       );
-      let v = new T.Vector3(x, y + (pod ? 3.67 : 2.62), z).project(cam);
-      tag.style.left = (v.x + 1) * 50 + "%";
-      tag.style.top = Math.max(4, (1 - v.y) * 50) + "%";
+      if (menu) return;
+      const v = this.projection.set(x, y + (pod ? 3.67 : 2.62), z).project(cam);
+      // Avoid a layout read for each name on every frame.
+      const px = Math.round(((v.x + 1) * innerWidth) / 2);
+      const size = Math.max(12, Math.min(24, innerWidth * 0.0103));
+      const width = Math.min(
+        innerWidth * 0.16,
+        26 + size * 0.67 * p.user.name.length,
+      );
+      const gap = Math.ceil(size * 1.55 + 10);
+      let py = Math.round(Math.max(0.04, (1 - v.y) / 2) * innerHeight);
+      for (let j = 0; j < this.labelsUsed; j++) {
+        const other = this.positions[j];
+        if (
+          Math.abs(other.x - px) < (width + other.width) / 2 &&
+          Math.abs(other.y - py) < gap
+        ) {
+          py = other.y - gap;
+          j = -1;
+        }
+      }
+      const pos = this.positions[this.labelsUsed++];
+      pos.x = px;
+      pos.y = py;
+      pos.width = width;
+      tag.style.translate = px + "px " + Math.max(gap, py) + "px";
     });
     if (pod && age > 1.1 && Math.random() < dt * 7) this.burst(ps[0], 7, true);
-    this.particles = this.particles.filter((o) => {
-      o.life -= dt;
-      o.vel.y -= dt * (pod ? 3 : 14);
-      o.mesh.position.addScaledVector(o.vel, dt);
-      o.mesh.rotation.z += dt * 7;
-      o.mesh.rotation.y += dt * 4;
-      if (o.life <= 0) o.mesh.removeFromParent();
-      return o.life > 0;
-    });
+    this.updateParticles(dt, pod);
     this.decorate?.(t);
+    this.shadowTime += dt;
+    this.renderer.shadowMap.autoUpdate = false;
+    if (this.shadowTime >= 1 / 60) {
+      this.renderer.shadowMap.needsUpdate = true;
+      this.shadowTime %= 1 / 60;
+    }
     this.renderer.render(this.scene, cam);
   }
 }

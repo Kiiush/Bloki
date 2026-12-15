@@ -1,4 +1,19 @@
 const words = {
+  solo: ["Treinar com bots", "Practice with bots"],
+  soloHint: [
+    "Escolha um jogo para treinar no teclado.",
+    "Pick a game to practice on your keyboard.",
+  ],
+  returnMenu: ["Menu principal", "Main menu"],
+  retry: ["Jogar de novo", "Play again"],
+  auto: ["Automático", "Auto"],
+  unmute: ["Ativar som", "Unmute"],
+  mute: ["Silenciar", "Mute"],
+  hotkeys: [
+    "F · Tela cheia    M · Som    Esc · Pausa",
+    "F · Full screen    M · Sound    Esc · Pause",
+  ],
+  standings: ["Placar geral", "Standings"],
   create: ["Criar sala", "Create room"],
   join: ["Entrar com código", "Join with code"],
   enter: ["Entrar na sala", "Join room"],

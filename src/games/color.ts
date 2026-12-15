@@ -1,3 +1,5 @@
+import { motionBatch } from "../effects";
+import * as T from "three";
 import {
   aim,
   below,
@@ -48,29 +50,28 @@ export const color: Game = {
   width: 19,
   track: 7,
   decorate(stage, w) {
-    const k = stage.kit;
-    const bars = Array.from({ length: 28 }, (_, i) =>
-      k.box(
-        stage.root,
-        paints[i % paints.length],
-        i % 2 ? 8.3 : -8.3,
-        -1,
-        Math.floor(i / 2) - 6.5,
-        0.66,
-        1,
-        0.68,
-        0.12,
-      ),
-    );
-    return (t) =>
-      bars.forEach((o, i) => {
-        o.scale.y =
-          0.74 +
-          1.44 * (1 + Math.sin(i * 0.68 + t * 7.23)) * (w.drop ? 1 : 0.58);
-        o.position.y = -1.65 + o.scale.y / 2;
-        if (w.drop) o.material = k.mat(paints[w.safe]);
-        else o.material = k.mat(paints[i % paints.length]);
-      });
+    const o = stage.kit.box(stage.root, "#fff", 0, 0, 0, 0.66, 1, 0.68, 0.12);
+    const bars = motionBatch(o, 28);
+    const shades = paints.map((c) => new T.Color(c));
+    let previous = -1;
+    return (t) => {
+      const active = w.drop ? w.safe : -2;
+      for (let i = 0; i < bars.count; i++) {
+        const row = i >> 1;
+        // Mirrored columns pulse together and turn the winning color on the drop.
+        const beat = 1 + Math.sin(row * 0.83 + t * 7.23);
+        const h = 0.74 + 1.44 * beat * (w.drop ? 1 : 0.58);
+        o.scale.y = h;
+        o.position.set(i % 2 ? 8.3 : -8.3, -1.65 + h * 0.5, row - 6.5);
+        o.updateMatrix();
+        bars.setMatrixAt(i, o.matrix);
+        if (previous !== active)
+          bars.setColorAt(i, shades[w.drop ? w.safe : row % shades.length]);
+      }
+      if (previous !== active) bars.instanceColor!.needsUpdate = true;
+      previous = active;
+      bars.instanceMatrix.needsUpdate = true;
+    };
   },
   setup(w) {
     w.tiles = grid(8);

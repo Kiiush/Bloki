@@ -34,6 +34,7 @@ try {
   for (let g of ["king", "floor", "gold", "spin", "color"]) {
     await h.locator("summary").click();
     await h.selectOption("#pick", g);
+    await h.fill("#bots", "3");
     await h.click("#restart");
     await snap(g);
   }

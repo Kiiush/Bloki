@@ -11,6 +11,13 @@
 - [x] Canal direto opcional por WebRTC negociado no WebSocket. Sem servidor TURN externo. Nenhuma câmera ou entrada de áudio.
 - [x] Inicialização local para Windows, servidor de rede, laboratório e guia de manutenção.
 
+## Acabamento e treino
+
+- Treino local no teclado para os cinco jogos com um a três bots, atalhos de som e tela cheia, placar na pausa da partida, salto com tolerância nas bordas e na aterrissagem.
+- Gráficos automáticos, sombras atualizadas até 60 vezes por segundo e reaproveitamento de partículas e objetos repetidos. A tela inicial limita a cena 3D a 60 quadros por segundo, e a votação e os resultados a 30. O jogo em andamento acompanha a tela.
+- Em Chrome a 1280 × 720 com quatro personagens, a amostra antes e depois registrou 127 → 51 chamadas de desenho no Chão Traiçoeiro, 140 → 65 no Cor Certa, 271 → 95 no Febre do Ouro, 222 → 100 no Gira-Gira e 311 → 66 no Rei da Plataforma. A taxa durante os jogos ficou entre 165 e 166 FPS após as mudanças. O número de chamadas varia com os acessórios, efeitos e frequência de atualização.
+- Verificações com `npm test`, `node tests/render.mjs`, `node tests/practice.mjs` e Playwright. As 18 verificações de lógica passaram. O treino foi testado sem abrir uma conexão de sala.
+
 ## Revisão de controles e desempenho
 
 - O controle aceita as duas orientações. Durante as regras e a contagem, os botões respondem ao toque sem disparar ações. O direcional mantido começa a mover o jogador na largada.

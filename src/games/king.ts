@@ -1,3 +1,5 @@
+import { batchTrim, motionBatch } from "../effects";
+import * as T from "three";
 import { aim, center, disc, dist, fall, type Game } from "../core";
 export const king: Game = {
   id: "king",
@@ -7,29 +9,40 @@ export const king: Game = {
   width: 19,
   track: 3,
   decorate(stage, w) {
+    batchTrim(stage.ring!);
     const k = stage.kit;
-    const sparks = Array.from({ length: 38 }, (_, i) =>
-      k.box(
-        stage.root,
-        i % 3 ? "#ffbf2e" : "#fff8a6",
-        0,
-        0,
-        0,
-        0.118,
-        0.22,
-        0.11,
-        0.025,
+    const o = k.box(stage.root, "#fff", 0, 0, 0, 0.11, 0.23, 0.11, 0);
+    const sparks = motionBatch(o, 38);
+    const tint = new T.Color();
+    for (let i = 0; i < sparks.count; i++)
+      sparks.setColorAt(i, tint.set(i % 3 ? "#ffaf1b" : "#fff7aa"));
+    // Mark the future edge while players still have time to move inward.
+    const edge = k.mesh(
+      stage.root,
+      k.geo("safeEdge", () =>
+        new T.RingGeometry(0.98, 1, 64).rotateX(-Math.PI / 2),
       ),
+      "#fff9d2",
+      0,
+      0.055,
+      0,
     );
-    return (t) =>
-      sparks.forEach((o, i) => {
+    edge.castShadow = edge.receiveShadow = false;
+    return (t) => {
+      edge.visible = w.warn;
+      if (w.warn) edge.scale.setScalar(w.radius - (w.time < 15 ? 0.6 : 0.64));
+      for (let i = 0; i < sparks.count; i++) {
         const a = i * 2.4 + t * 0.14,
           r = w.radius + 1.2 + (i % 7) * 0.63,
           q = (t * 0.53 + i * 0.381) % 1;
         o.position.set(Math.sin(a) * r, q * 4.5 - 3, Math.cos(a) * r);
         o.scale.setScalar(Math.sin(q * Math.PI) * (w.warn ? 1.9 : 1));
         o.rotation.z = a + t * 4;
-      });
+        o.updateMatrix();
+        sparks.setMatrixAt(i, o.matrix);
+      }
+      sparks.instanceMatrix.needsUpdate = true;
+    };
   },
   action: "charge",
   setup() {},

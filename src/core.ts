@@ -45,6 +45,8 @@ export class Player {
   vz = 0;
   angle = 0;
   ground = true;
+  jumpQueue = 0;
+  edgeGrace = 0;
   land = 0;
   hit = 0;
   dash = 0;
@@ -193,7 +195,7 @@ export class World {
   rain = false;
   zone = 0;
   size = 0;
-  event: (name: string, p?: Player) => void = () => {};
+  event: (name: string, p?: Player, value?: number) => void = () => {};
   constructor(
     public game: Game,
     public players: Player[],
@@ -222,6 +224,8 @@ export class World {
     p.vx = x * power;
     p.vz = z * power;
     p.vy = 3.5;
+    p.jumpQueue = p.edgeGrace = 0;
+    p.ground = false;
     p.hit = rules.hitTime;
     p.dash = 0;
     this.event("hit", p);
@@ -258,9 +262,13 @@ export class World {
         p[k] = Math.max(0, p[k] - dt);
       const len = Math.hypot(i.x, i.z),
         spd = (g.speed ?? rules.speed) / Math.max(1, len);
+      // A short grace period keeps jumps responsive at edges and on landing.
+      p.jumpQueue = i.a && !p.hit ? 0.1 : Math.max(0, p.jumpQueue - dt);
+      p.edgeGrace = p.ground ? 0.085 : Math.max(0, p.edgeGrace - dt);
       if (!p.hit && !p.dash) {
         if (len > 0.08) p.angle = Math.atan2(i.x, i.z);
-        if (i.a && p.ground) {
+        if (p.jumpQueue && p.edgeGrace) {
+          p.jumpQueue = p.edgeGrace = 0;
           p.vy = rules.jump;
           p.ground = false;
           this.event("jump", p);

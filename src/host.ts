@@ -1,5 +1,6 @@
+import "./polish.css";
+import "./extras.css";
 import { Direct } from "./direct";
-import QR from "qrcode";
 import { Stage } from "./stage";
 import { Sound } from "./audio";
 import {
@@ -50,15 +51,18 @@ export function host(dev: boolean) {
     enabled: ids.slice(),
     music: 27,
     sfx: 46,
-    quality: 1,
+    quality: 3,
+    muted: false,
     ...JSON.parse(localStorage.getItem("options") || "{}"),
   };
   function prefs() {
     localStorage.setItem("options", JSON.stringify(opts));
-    sound.music = opts.music / 100;
-    sound.fx = opts.sfx / 100;
-    stage.level = +opts.quality;
-    stage.resize();
+    sound.music = opts.muted ? 0 : opts.music / 100;
+    sound.fx = opts.muted ? 0 : opts.sfx / 100;
+    if (stage.level !== +opts.quality) {
+      stage.level = +opts.quality;
+      stage.resize();
+    }
   }
   prefs();
   let ps: Player[] = [],
@@ -81,6 +85,7 @@ export function host(dev: boolean) {
     fps = 0,
     fpsTime = 0,
     debug = false,
+    practice = false,
     quick = false;
   const keys = new Set<string>();
   const local = () => ps.find((p) => p.user.kind === "key");
@@ -126,7 +131,8 @@ export function host(dev: boolean) {
   function scene(id: string, mode: string) {
     w?.dispose();
     w = new World(id === "lobby" ? lobby : games[id], ps, opts.level);
-    w.event = (key, p) => {
+    w.event = (key, p, value) => {
+      if (p && key === "coin" && value) stage.gain(p, value);
       sound.effect(key);
       if (p && ["coin", "out", "hit", "dash", "land"].includes(key))
         stage.burst(p, key === "land" ? 3 : 10);
@@ -135,6 +141,7 @@ export function host(dev: boolean) {
     stage.mount(w, mode);
   }
   function menu() {
+    practice = quick = false;
     lastInput.clear();
     lastSignal.clear();
     sequences.clear();
@@ -206,6 +213,7 @@ export function host(dev: boolean) {
   }
   function connect() {
     sendStatus("connecting");
+    $("#solo")?.setAttribute("disabled", "");
     $("#create")?.setAttribute("disabled", "");
     link = new Link(
       async (m) => {
@@ -221,11 +229,19 @@ export function host(dev: boolean) {
             link.send({ t: "lock", value: phase !== "lobby" });
             sync();
           }
-          qr = await QR.toDataURL(invite, {
-            width: 260,
-            margin: 2,
-            color: { dark: "#291e50" },
-          });
+          // Local training never needs the QR encoder. A room can still use its code if it fails.
+          const requested = invite;
+          const image = await import("qrcode")
+            .then(({ default: QR }) =>
+              QR.toDataURL(requested, {
+                width: 260,
+                margin: 2,
+                color: { dark: "#291e50" },
+              }),
+            )
+            .catch(() => "");
+          if (requested !== invite) return;
+          qr = image;
           if (phase === "lobby") renderUI();
         }
         if (m.t === "rtc") void direct.accept(m);
@@ -442,13 +458,28 @@ export function host(dev: boolean) {
     reset();
     sync();
     modal.innerHTML = paused
-      ? `<div class="panel stack"><h2>${t("pause")}</h2>${btn("resume", "resume", "yellow")}${btn("settings", "settings")}${btn("end", "end")}${ps
+      ? `<div class="panel stack"><h2>${t("pause")}</h2>${
+          practice
+            ? ""
+            : `<section class="ranking"><h3>${t("standings")}</h3>${[...ps]
+                .sort((a, b) => b.total - a.total)
+                .map(
+                  (p) =>
+                    `<div style="--slot:${colors[p.slot]}"><span>${p.user.name}</span><b>${p.total} pts</b></div>`,
+                )
+                .join("")}</section>`
+        }${btn("resume", "resume", "yellow")}${btn("settings", "settings")}${practice ? btn("retry", "retry") : ""}${btn("end", practice ? "returnMenu" : "end")}<small class="keys">${t("hotkeys")}</small>${ps
           .filter((p) => p.user.kind === "phone")
           .map((p) =>
             btn("kick" + p.id, t("remove") + " · " + p.user.name, "small"),
           )
           .join("")}</div>`
       : "";
+    click("retry", () => {
+      paused = sound.paused = false;
+      modal.innerHTML = "";
+      train(w.game.id);
+    });
     click("resume", pause);
     click("end", toLobby);
     click("settings", settings);
@@ -462,9 +493,9 @@ export function host(dev: boolean) {
   function settings() {
     let sel = (key: string, values: (number | string)[], labels?: string[]) =>
       `<label>${t(key)}<select id="${key}">${values.map((v, i) => `<option value="${v}" ${(key === "language" ? lang : opts[key]) == v ? "selected" : ""}>${labels ? t(labels[i]) : v}</option>`).join("")}</select></label>`;
-    modal.innerHTML = `<div class="panel settings"><h2>${t("settings")}</h2>${paused ? "" : sel("rounds", [3, 5, 10, 15]) + sel("voteTime", [10, 15, 30]) + sel("level", [0, 1, 2], ["easy", "normal", "hard"])}${sel("quality", [0, 1, 2], ["low", "mid", "high"])}${sel("language", ["pt", "en"], ["Português", "English"])}${["music", "sfx"].map((k) => `<label>${t(k)}<input id="${k}" type="range" value="${opts[k]}"></label>`).join("")}
+    modal.innerHTML = `<div class="panel settings"><h2>${t("settings")}</h2>${paused ? "" : sel("rounds", [3, 5, 10, 15]) + sel("voteTime", [10, 15, 30]) + sel("level", [0, 1, 2], ["easy", "normal", "hard"])}${sel("quality", [3, 0, 1, 2], ["auto", "low", "mid", "high"])}${sel("language", ["pt", "en"], ["Português", "English"])}${["music", "sfx"].map((k) => `<label>${t(k)}<input id="${k}" type="range" value="${opts[k]}"></label>`).join("")}
 ${paused ? "" : `<h3>${t("games")}</h3><div class="checklist">${ids.map((id) => `<label><input type="checkbox" value="${id}" ${opts.enabled.includes(id) ? "checked" : ""}> ${t(id)}</label>`).join("")}</div>`}
-<div class="flex">${btn("full", "fullscreen", "small")}${btn("done", "done", "yellow")}</div></div>`;
+<div class="flex">${btn("audioToggle", opts.muted ? "unmute" : "mute", "small")}${btn("settingsFull", "fullscreen", "small")}${btn("done", "done", "yellow")}</div></div>`;
     modal.querySelectorAll<HTMLInputElement>("input,select").forEach(
       (el) =>
         (el.oninput = () => {
@@ -485,6 +516,7 @@ ${paused ? "" : `<h3>${t("games")}</h3><div class="checklist">${ids.map((id) => 
           if (el.id === "sfx") sound.effect("click");
         }),
     );
+    click("audioToggle", toggleSound);
     click("done", () => {
       modal.innerHTML = "";
       if (paused) {
@@ -492,22 +524,67 @@ ${paused ? "" : `<h3>${t("games")}</h3><div class="checklist">${ids.map((id) => 
         pause();
       } else renderUI();
     });
-    click("full", full);
+    click("settingsFull", full);
+  }
+  function toggleSound() {
+    opts.muted = !opts.muted;
+    prefs();
+    const btn = document.getElementById("audioToggle");
+    if (btn) btn.textContent = t(opts.muted ? "unmute" : "mute");
+    const note = document.createElement("div");
+    note.className = "pill toast";
+    note.textContent = opts.muted ? "♫ ×" : "♫ ✓";
+    document.querySelector(".toast")?.remove();
+    document.body.append(note);
+    setTimeout(() => note.remove(), 1050);
+  }
+  function practiceMenu() {
+    modal.innerHTML = `<section class="panel training"><h2>${t("solo")}</h2><p>${t("soloHint")}</p>${cards(ids)}<div class="flex"><label>${t("bots")} <select id="opponents"><option>1</option><option>2</option><option selected>3</option></select></label>${btn("done", "back", "small")}</div></section>`;
+    click("done", () => (modal.innerHTML = ""));
+    for (const id of ids)
+      click("vote" + id, () =>
+        train(id, +$<HTMLSelectElement>("#opponents").value),
+      );
+  }
+  function train(id: string, count = ps.length - 1) {
+    modal.innerHTML = "";
+    practice = true;
+    ranked = [];
+    history = [];
+    round = 1;
+    ps = Array.from(
+      { length: count + 1 },
+      (_, i) =>
+        new Player(
+          {
+            name: i ? "Bot " + i : t("player"),
+            id: String(i),
+            online: true,
+            kind: i ? "bot" : "key",
+            look: randomLook(),
+          },
+          i,
+        ),
+    );
+    begin(id);
   }
   function full() {
-    if (document.fullscreenElement) void document.exitFullscreen();
-    else void document.documentElement.requestFullscreen?.();
+    if (document.fullscreenElement)
+      void document.exitFullscreen().catch(() => {});
+    else void document.documentElement.requestFullscreen?.().catch(() => {});
   }
   function renderUI() {
+    app.dataset.phase = phase;
     const tools = `<div class="tools">${language()}${btn("settings", "⚙", "square")}${btn("full", "⛶", "square")}</div>`;
     if (phase === "menu") {
-      app.innerHTML = `${tools}<div class="hero"><div class="logo" aria-label="Bloki">${[..."BLOKI"].map((l, i) => `<span style="--i:${i}">${l}</span>`).join("")}</div><p class="tagline">${t("controller")}</p><div class="actions">${btn("create", "create", "yellow big", '<i class="play"></i>')}${btn("join", "join", "big", '<i class="mobile"></i>')}</div><div class="foot">${t("party")} &nbsp; ✦ &nbsp; 5 ${t("games")}</div></div>`;
+      app.innerHTML = `${tools}<div class="hero"><div class="logo" aria-label="Bloki">${[..."BLOKI"].map((l, i) => `<span style="--i:${i}">${l}</span>`).join("")}</div><p class="tagline">${t("controller")}</p><div class="actions">${btn("create", "create", "yellow big", '<i class="play"></i>')}${btn("join", "join", "big", '<i class="mobile"></i>')}</div>${btn("solo", "solo", "small", "⌨ &nbsp;")}<div class="foot">${t("party")} &nbsp; ✦ &nbsp; 5 ${t("games")}</div></div>`;
       click("create", connect);
+      click("solo", practiceMenu);
       click("join", () => (location.search = "?join"));
       bindLang(renderUI);
     } else if (phase === "lobby") {
       app.innerHTML = `<div class="top"><b class="word">BLOKI</b></div><div class="tools">${btn("settings", "⚙", "square")}${btn("full", "⛶", "square")}${btn("exit", "×", "square")}</div>
-<div class="invite panel"><h3>${t("code")}</h3><h1>${link.code}</h1>${qr ? `<img id="qr" src="${qr}">` : ""}<div>${t("scan")}</div>${btn("copy", "copy", "small blue")}<small>${invite.split("/?")[0].replace(/^https?:\/\//, "")}</small></div>
+<div class="invite panel"><h3>${t("code")}</h3><h1>${link.code}</h1>${qr ? `<img id="qr" src="${qr}">` : ""}<div>${qr ? t("scan") : t("join")}</div>${btn("copy", "copy", "small blue")}<small>${invite.split("/?")[0].replace(/^https?:\/\//, "")}</small></div>
 <div class="panel roster"><h3>${t("players")} · ${ps.length}/4</h3>${ps.map((p) => `<div class="member"><i style="background:${colors[p.slot]}"></i>${p.user.name}<small>${p.user.kind === "phone" ? (p.user.online ? "●" : "…") : p.user.kind === "bot" ? "BOT" : "WASD"}</small>${btn("remove" + p.id, "×", "tiny")}</div>`).join("") || t("empty")}
 ${ps.length < 4 ? `<div class="stack">${local() ? "" : btn("key", "key", "small blue", "⌨ &nbsp;")}${btn("bot", "bot", "small", "＋ ")}</div>` : ""}</div>
 <div class="launch">${local() ? `<div class="pill">WASD · ${t("move")} &nbsp; ${t("space")} · ${t("jump")}</div>` : ""}${btn("start", ps.length >= 2 ? "start" : "need", "yellow big")}<div class="pill">${opts.rounds} ${t("rounds")} · ${opts.enabled.length} ${t("games")}</div></div>`;
@@ -538,9 +615,9 @@ ${ps.length < 4 ? `<div class="stack">${local() ? "" : btn("key", "key", "small 
     } else if (phase === "count")
       app.innerHTML = '<h1 class="center count" id="clock"></h1>';
     else if (phase === "play") {
-      app.innerHTML = `<div class="top"><div class="pill">${round}/${opts.rounds} · ${t(w.game.id)}</div></div><div class="clock" id="clock"></div><div id="hint"></div><div class="scores">${ps.map((p) => `<div class="pill" style="border-bottom:5px solid ${colors[p.slot]}">${p.user.name} <b id="stat${p.slot}"></b></div>`).join("")}</div>`;
+      app.innerHTML = `<div class="top"><div class="pill">${practice ? t("solo") : round + "/" + opts.rounds} · ${t(w.game.id)}</div></div><div class="clock" id="clock"></div><div id="hint"></div><div class="scores">${ps.map((p) => `<div class="pill" style="border-bottom:5px solid ${colors[p.slot]}">${p.user.name} <b id="stat${p.slot}"></b></div>`).join("")}</div>`;
     } else if (phase === "result")
-      app.innerHTML = `<div class="veil"><section class="center panel results"><h2>${t("result")}</h2>${board(state())}<div class="pill">${t(round === opts.rounds ? "final" : "next")} · <b id="clock"></b></div></section></div>`;
+      app.innerHTML = `<div class="veil"><section class="center panel results"><h2>${t("result")}</h2>${board(state())}${practice ? `<div class="flex">${btn("playAgain", "retry", "yellow")}${btn("choose", "back")}</div>` : `<div class="pill">${t(round === opts.rounds ? "final" : "next")} · <b id="clock"></b></div>`}</section></div>`;
     else if (phase === "podium")
       app.innerHTML = `<h1 class="final">${t("final")}</h1><div class="bottom">${ranked.map((p, i) => `<span class="pill reveal" style="animation-delay:${(ps.length - i) * 0.27}s">${p.place}º ${p.user.name} · ${p.total} pts</span>`).join("")}<div class="flex">${btn("again", t("again") + (rematch.length ? " · " + rematch.length : ""), "yellow")}${btn("end", "end")}</div></div>`;
     if (!["menu", "lobby", "podium"].includes(phase))
@@ -548,6 +625,25 @@ ${ps.length < 4 ? `<div class="stack">${local() ? "" : btn("key", "key", "small 
         "beforeend",
         `<div class="tools">${btn("pause", "Ⅱ", "square")}</div>`,
       );
+    if (practice && phase === "result") {
+      click("playAgain", () => train(w.game.id));
+      click("choose", () => {
+        menu();
+        practiceMenu();
+      });
+    }
+    for (const [id, key] of Object.entries({
+      pause: "pause",
+      settings: "settings",
+      full: "fullscreen",
+      exit: "close",
+    })) {
+      const button = document.getElementById(id);
+      if (button) {
+        button.title = t(key);
+        button.setAttribute("aria-label", t(key));
+      }
+    }
     click("pause", pause);
     click("settings", settings);
     click("full", full);
@@ -611,6 +707,7 @@ ${ps.length < 4 ? `<div class="stack">${local() ? "" : btn("key", "key", "small 
           ),
       );
       ranked = [];
+      practice = false;
       quick = true;
       round = 1;
       begin(id);
@@ -636,8 +733,12 @@ ${ps.length < 4 ? `<div class="stack">${local() ? "" : btn("key", "key", "small 
     if (phase === "lobby" || phase === "play") {
       let p = local();
       if (p) {
-        p.input.x = Number(keys.has("KeyD")) - Number(keys.has("KeyA"));
-        p.input.z = Number(keys.has("KeyS")) - Number(keys.has("KeyW"));
+        p.input.x =
+          Number(keys.has("KeyD") || keys.has("ArrowRight")) -
+          Number(keys.has("KeyA") || keys.has("ArrowLeft"));
+        p.input.z =
+          Number(keys.has("KeyS") || keys.has("ArrowDown")) -
+          Number(keys.has("KeyW") || keys.has("ArrowUp"));
       }
       for (let o of ps)
         if (
@@ -684,13 +785,32 @@ ${ps.length < 4 ? `<div class="stack">${local() ? "" : btn("key", "key", "small 
         change("play");
         sound.effect("go");
       } else if (Math.floor(age) !== Math.floor(prev)) sound.effect("count");
-    } else if (phase === "result" && age >= 6) {
+    } else if (phase === "result" && !practice && age >= 6) {
       if (round >= opts.rounds) podium();
       else next();
     }
   }
   function label(el: HTMLElement, value: string) {
-    if (el.textContent !== value) el.textContent = value;
+    if (el.textContent === value) return;
+    el.textContent = value;
+    if (el.id === "clock") {
+      if (
+        phase === "count" &&
+        !matchMedia("(prefers-reduced-motion: reduce)").matches
+      )
+        el.animate(
+          [
+            { scale: "1.55", opacity: 0.1 },
+            { scale: ".92", opacity: 1, offset: 0.45 },
+            { scale: "1", opacity: 1 },
+          ],
+          { duration: 330, easing: "ease-out" },
+        );
+      el.classList.toggle(
+        "lastSeconds",
+        phase === "play" && Number(value) <= 5,
+      );
+    }
   }
   function hud() {
     let clock = $("#clock");
@@ -754,7 +874,7 @@ ${ps.length < 4 ? `<div class="stack">${local() ? "" : btn("key", "key", "small 
         );
     }
     if (dev) {
-      $("#fps").textContent = fps + " FPS";
+      label($("#fps"), fps + " FPS");
       $("#details").textContent = debug
         ? ps
             .map((p) =>
@@ -783,9 +903,37 @@ ${ps.length < 4 ? `<div class="stack">${local() ? "" : btn("key", "key", "small 
       else pause();
       return;
     }
+    if (
+      phase === "menu" &&
+      modal.querySelector(".training") &&
+      /^[1-5]$/.test(e.key)
+    ) {
+      document
+        .querySelectorAll<HTMLButtonElement>(".training .card")
+        [+e.key - 1]?.click();
+      return;
+    }
+    if (
+      e.ctrlKey ||
+      e.metaKey ||
+      e.altKey ||
+      e.target instanceof HTMLInputElement ||
+      e.target instanceof HTMLSelectElement
+    )
+      return;
+    if (e.code === "KeyF") return full();
+    if (e.code === "KeyM") return toggleSound();
+    if (modal.hasChildNodes()) return;
     if (phase === "vote" && local()) vote(local()!, options[+e.key - 1]);
-    if (paused || !local() || !["play", "lobby"].includes(phase)) return;
+    if (
+      paused ||
+      !local() ||
+      !["play", "lobby", "intro", "count"].includes(phase)
+    )
+      return;
+    if (e.code.startsWith("Arrow") || e.code === "Space") e.preventDefault();
     keys.add(e.code);
+    if (phase === "intro" || phase === "count") return;
     if (e.code === "Space") {
       e.preventDefault();
       local()!.input.a = true;
@@ -796,10 +944,13 @@ ${ps.length < 4 ? `<div class="stack">${local() ? "" : btn("key", "key", "small 
   window.addEventListener("blur", reset);
   let last = performance.now(),
     acc = 0;
+  let lastPhase = "",
+    lastHud = 0,
+    drawElapsed = 0,
+    drawBudget = 0;
   function animate(now: number) {
     let dt = clamp((now - last) / 1000, 0, 0.18);
     last = now;
-    frame++;
     fpsTime += dt;
     if (fpsTime >= 1) {
       fps = Math.round(frame / fpsTime);
@@ -811,8 +962,29 @@ ${ps.length < 4 ? `<div class="stack">${local() ? "" : btn("key", "key", "small 
         step(rules.step);
         acc -= rules.step;
       }
-      hud();
-      stage.render(dt, age, phase);
+      if (phase === "play") stage.adapt(dt);
+      if (phase !== lastPhase || age - lastHud >= 0.04 || age < lastHud) {
+        hud();
+        lastHud = age;
+      }
+      const changed = lastPhase !== phase;
+      lastPhase = phase;
+      drawElapsed += dt;
+      drawBudget += dt;
+      const interval = ["vote", "result"].includes(phase)
+        ? 1 / 30
+        : phase === "menu"
+          ? 1 / 60
+          : 0;
+      if (changed || !interval || drawBudget >= interval - 0.0001) {
+        frame++;
+        drawBudget =
+          changed || !interval
+            ? 0
+            : clamp(drawBudget - interval, 0, interval * 0.95);
+        stage.render(drawElapsed, age, phase);
+        drawElapsed = 0;
+      }
     }
     sound.tick();
     requestAnimationFrame(animate);
